@@ -6,8 +6,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
 WORKDIR /app
 
 # Isolated venv (Ubuntu's system Python is "externally managed", PEP 668).
+# The base image lacks python3-venv (ensurepip), so install it first.
 # --system-site-packages reuses the image's Playwright, whose browsers are already installed.
-RUN python -m venv --system-site-packages /opt/venv
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-venv \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m venv --system-site-packages /opt/venv
 COPY pyproject.toml ./
 COPY bughunter_worker ./bughunter_worker
 RUN pip install . \
