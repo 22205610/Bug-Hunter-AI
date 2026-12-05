@@ -339,3 +339,21 @@ async def test_the_model_is_reminded_of_an_unsubmitted_form(clean_shop: str) -> 
     prompts = [r.messages[0].text for r in llm.requests]
     assert "NOT submitted" not in prompts[1]  # before typing
     assert "Typed but NOT submitted yet: Name. To see the result, click" in prompts[2]
+
+
+async def test_typed_values_stay_with_the_form_of_their_page(clean_shop: str) -> None:
+    """Form IDs are positions on a page, so the sign-up form and a product's cart form are
+    both form-2: typing on one page must not count as submitted by a button on another."""
+    judge_llm = ScriptedProvider(then=NO_FINDINGS)
+    await agent(
+        clean_shop,
+        tour(
+            ("click", "Sign up"),
+            ("type", "Name", "", False),
+            ("go", "/products/1"),
+            ("click", "Add to cart"),
+        ),
+        judge_llm=judge_llm,
+        logic_judge=True,
+    ).run()
+    assert [r.purpose for r in judge_llm.requests] == []  # nothing was submitted with input

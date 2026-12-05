@@ -140,7 +140,9 @@ class AgentLoop:
         self.run_ctx = RunContext(config.base_url, self.detector_config)
         self.history: list[StepRecord] = []
         self.visited: list[str] = []
-        self.pending_inputs: dict[str | None, list[TypedInput]] = {}
+        # Typed values not submitted yet, per page and form: form IDs are positions on a page
+        # (the header search is form-1 everywhere), so the page is part of the key.
+        self.pending_inputs: dict[tuple[str, str | None], list[TypedInput]] = {}
         self.stats = RunStats()
         self._start = 0.0
 
@@ -215,8 +217,8 @@ class AgentLoop:
                         seconds_left=max(0.0, self.config.max_duration_s - self._elapsed()),
                         unsubmitted={
                             form: [i.label for i in inputs]
-                            for form, inputs in self.pending_inputs.items()
-                            if inputs
+                            for (page, form), inputs in self.pending_inputs.items()
+                            if inputs and page == page_of(snapshot.observation.url)
                         },
                     )
                 except LLMError as exc:  # a chain only raises once every provider failed
@@ -384,7 +386,8 @@ class AgentLoop:
             element = observation.element(action.element_id)
             if element is None:
                 return []
-            pending = self.pending_inputs.setdefault(element.form_id, [])
+            key = (page_of(observation.url), element.form_id)
+            pending = self.pending_inputs.setdefault(key, [])
             pending[:] = [i for i in pending if i.element_id != element.id]
             pending.append(
                 TypedInput(
@@ -397,12 +400,12 @@ class AgentLoop:
                 )
             )
             if action.submit:
-                return self.pending_inputs.pop(element.form_id, [])
+                return self.pending_inputs.pop(key, [])
             return []
         if isinstance(action, ClickAction):
             element = observation.element(action.element_id)
             if element is not None and element.form_id and element.role == "button":
-                return self.pending_inputs.pop(element.form_id, [])
+                return self.pending_inputs.pop((page_of(observation.url), element.form_id), [])
         return []
 
     @staticmethod
@@ -411,3 +414,8 @@ class AgentLoop:
             text = await session.page.evaluate("document.body ? document.body.innerText : ''")
             return str(text)[:3000]
         return ""
+
+
+def page_of(url: str) -> str:
+    """A page without query or fragment: where a form lives."""
+    return urldefrag(url).url.split("?", 1)[0]
