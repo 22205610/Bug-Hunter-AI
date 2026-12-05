@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bughunter.local/schemas/observation.schema.json",
+  "title": "Observation",
+  "description": "Compact description of the current page given to the LLM at each step (FR-11). The screenshot is sent separately as an image.",
+  "type": "object",
+  "required": ["step", "url", "title", "viewport", "elements"],
+  "additionalProperties": false,
+  "properties": {
+    "step": { "type": "integer", "minimum": 0 },
+    "url": { "type": "string", "format": "uri" },
+    "title": { "type": "string", "maxLength": 300 },
+    "viewport": {
+      "type": "object",
+      "required": ["width", "height", "scroll_y", "page_height"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "scroll_y": { "type": "integer", "minimum": 0 },
+        "page_height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "elements": {
+      "description": "Visible interactive elements, at most 150, ordered top-to-bottom.",
+      "type": "array",
+      "maxItems": 150,
+      "items": { "$ref": "#/$defs/element" }
+    },
+    "forms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "field_ids"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "field_ids": { "type": "array", "items": { "type": "string" } },
+          "is_payment": { "description": "Guardrail flag: contains card/CVV/IBAN fields (FR-16).", "type": "boolean" }
+        }
+      }
+    },
+    "messages": {
+      "description": "Visible alerts, validation or toast messages (helps judge input validation).",
+      "type": "array",
+      "maxItems": 20,
+      "items": { "type": "string", "maxLength": 300 }
+    }
+  },
+  "$defs": {
+    "element": {
+      "type": "object",
+      "required": ["id", "role", "tag", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^e-[0-9a-f]{6}(-[0-9]+)?$" },
+        "role": { "type": "string", "examples": ["button", "link", "textbox", "checkbox", "combobox"] },
+        "tag": { "type": "string" },
+        "type": { "description": "Input type for <input> elements.", "type": "string" },
+        "label": { "description": "Accessible name (label, aria-label, text or placeholder).", "type": "string", "maxLength": 200 },
+        "href": { "type": "string", "maxLength": 2048 },
+        "value": { "type": "string", "maxLength": 200 },
+        "options": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 100 } },
+        "required": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "constraints": {
+          "description": "HTML validation attributes, useful for boundary testing.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": { "type": "string" },
+            "max": { "type": "string" },
+            "minlength": { "type": "integer" },
+            "maxlength": { "type": "integer" },
+            "pattern": { "type": "string" }
+          }
+        },
+        "form_id": { "type": "string" }
+      }
+    }
+  }
+}

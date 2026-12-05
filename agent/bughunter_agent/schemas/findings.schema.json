@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bughunter.local/schemas/findings.schema.json",
+  "title": "LlmFindings",
+  "description": "What the LLM returns when asked to judge a screenshot (visual, FR-22) or an input/response pair (logic, FR-23). An empty list means 'no problem found'.",
+  "type": "object",
+  "required": ["findings"],
+  "additionalProperties": false,
+  "properties": {
+    "findings": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["title", "description", "severity", "confidence"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "description": { "type": "string", "minLength": 3, "maxLength": 1000 },
+          "severity": { "enum": ["critical", "high", "medium", "low"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "element_id": { "type": "string", "pattern": "^e-[0-9a-f]{6}(-[0-9]+)?$" }
+        }
+      }
+    }
+  }
+}

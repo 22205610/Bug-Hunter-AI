@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bughunter.local/schemas/action.schema.json",
+  "title": "AgentAction",
+  "description": "The single next action the LLM must return at each step (FR-12). Exactly one variant, selected by 'type'. Unknown properties are rejected so malformed output is caught (FR-13).",
+  "type": "object",
+  "required": ["type", "reasoning"],
+  "properties": {
+    "type": {
+      "enum": ["click", "type", "select", "navigate", "back", "scroll", "finish"]
+    },
+    "reasoning": {
+      "description": "One or two sentences: why this action, what it tests.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "test_intent": {
+      "description": "Optional label of the test technique, used for evaluation (e.g. 'boundary', 'invalid-format').",
+      "enum": ["explore", "happy-path", "boundary", "invalid-format", "empty", "long-input", "special-chars", "injection-like", "navigation"]
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": { "const": "click" },
+        "reasoning": true,
+        "test_intent": true,
+        "element_id": { "$ref": "#/$defs/elementId" }
+      },
+      "required": ["element_id"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "type": { "const": "type" },
+        "reasoning": true,
+        "test_intent": true,
+        "element_id": { "$ref": "#/$defs/elementId" },
+        "text": { "type": "string", "maxLength": 10000 },
+        "submit": { "type": "boolean", "default": false }
+      },
+      "required": ["element_id", "text"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "type": { "const": "select" },
+        "reasoning": true,
+        "test_intent": true,
+        "element_id": { "$ref": "#/$defs/elementId" },
+        "option": { "type": "string", "minLength": 1, "maxLength": 500 }
+      },
+      "required": ["element_id", "option"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "type": { "const": "navigate" },
+        "reasoning": true,
+        "test_intent": true,
+        "url": { "type": "string", "pattern": "^(https?://|/)", "maxLength": 2048 }
+      },
+      "required": ["url"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "type": { "const": "back" },
+        "reasoning": true,
+        "test_intent": true
+      },
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "type": { "const": "scroll" },
+        "reasoning": true,
+        "test_intent": true,
+        "direction": { "enum": ["up", "down"] }
+      },
+      "required": ["direction"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "type": { "const": "finish" },
+        "reasoning": true,
+        "test_intent": true
+      },
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "elementId": {
+      "description": "Stable element ID from the current observation (ADR 0005). Must exist in that observation; checked by the agent, not by this schema.",
+      "type": "string",
+      "pattern": "^e-[0-9a-f]{6}(-[0-9]+)?$"
+    }
+  }
+}

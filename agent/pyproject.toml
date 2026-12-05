@@ -3,10 +3,27 @@ name = "bughunter-agent"
 version = "0.1.0"
 description = "Bug Hunter AI exploratory-testing agent (observe -> think -> act -> check)"
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2.9"]
+dependencies = [
+    "pydantic>=2.9",
+    "httpx>=0.27",
+    "jsonschema>=4.23",
+    # Must match the worker's Playwright Docker image (worker/Dockerfile).
+    "playwright==1.65.3",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "pytest-cov>=6.0", "mypy>=1.13", "ruff>=0.8"]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "mypy>=1.13",
+    "ruff>=0.8",
+    "types-jsonschema",
+    # The demo shop is the integration-test target; install it with: pip install -e ./demo-site
+]
+
+[project.scripts]
+bughunter-agent = "bughunter_agent.cli:main"
 
 [build-system]
 requires = ["setuptools>=75"]
@@ -15,8 +32,13 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["bughunter_agent*"]
 
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.txt", "*.js"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-addopts = "--cov=bughunter_agent --cov-report=term-missing --cov-fail-under=70"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+markers = ["llm: needs a real LLM (skipped unless BUGHUNTER_LLM_TESTS=1)"]
+addopts = "--strict-markers --cov=bughunter_agent --cov-report=term-missing --cov-fail-under=70"

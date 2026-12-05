@@ -77,8 +77,11 @@ jobs:
           cache-dependency-path: ${{ matrix.package }}/pyproject.toml
       - name: Install
         run: pip install -e "./${{ matrix.package }}[dev]"
-      - name: Install Chromium (worker and demo-site)
-        if: matrix.package == 'worker' || matrix.package == 'demo-site'
+      - name: Install the demo shop (agent integration-test target)
+        if: matrix.package == 'agent'
+        run: pip install -e ./demo-site
+      - name: Install Chromium (packages that drive a browser)
+        if: matrix.package != 'backend'
         run: python -m playwright install --with-deps chromium
       - name: Lint (ruff)
         run: ruff check ${{ matrix.package }}
