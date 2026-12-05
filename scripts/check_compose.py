@@ -6,6 +6,7 @@ Checks: expected services exist, every depends_on target exists and has a health
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -15,13 +16,13 @@ EXPECTED = {"postgres", "redis", "backend", "worker", "frontend"}
 
 def main(compose_file: Path = ROOT / "docker-compose.yml") -> int:
     compose = yaml.safe_load(compose_file.read_text())
-    services: dict[str, dict] = compose["services"]
+    services: dict[str, dict[str, Any]] = compose["services"]
     errors: list[str] = []
 
     if set(services) != EXPECTED:
         errors.append(f"services {sorted(services)} != expected {sorted(EXPECTED)}")
 
-    def build_context(svc: dict) -> Path | None:
+    def build_context(svc: dict[str, Any]) -> Path | None:
         build = svc.get("build")
         if build is None:
             return None
