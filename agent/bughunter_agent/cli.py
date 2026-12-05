@@ -1,8 +1,11 @@
-"""``bughunter scan <url>``: run one exploratory test from the terminal and write reports
-(FR-36, US-32).
+"""The ``bughunter`` command line.
 
-Exit codes: 0 no bug at or above ``--fail-on``; 1 such a bug was found; 2 bad arguments or
-settings; 3 the run failed (no LLM, browser error); 130 cancelled with Ctrl-C."""
+``bughunter scan <url>`` runs one exploratory test and writes reports (FR-36, US-32). Exit
+codes: 0 no bug at or above ``--fail-on``; 1 such a bug was found; 2 bad arguments or
+settings; 3 the run failed (no LLM, browser error); 130 cancelled with Ctrl-C.
+
+``bughunter evaluate`` measures recall and precision on the demo shop (FR-33, US-29). Exit
+codes: 0 done; 2 bad arguments or settings; 130 cancelled (the results so far are kept)."""
 
 import argparse
 import asyncio
@@ -11,14 +14,16 @@ import os
 import re
 import signal
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 from urllib.parse import urlparse
 
-from bughunter_agent import providers, report
+from bughunter_agent import harness, providers, report
+from bughunter_agent.evaluation import num, pct
 from bughunter_agent.guardrails import DEFAULT_DENY_LIST
+from bughunter_agent.llm.chain import ProviderChain
 from bughunter_agent.loop import AgentLoop, RunConfig, RunResult
 from bughunter_agent.models import BugCategory, RunStatus, Severity
 from bughunter_agent.sinks import EventCancel, MemorySink
@@ -38,6 +43,13 @@ def positive_int(value: str) -> int:
     number = int(value)
     if number < 1:
         raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
+def non_negative_int(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
     return number
 
 
@@ -115,10 +127,7 @@ def parser() -> argparse.ArgumentParser:
         default=DEFAULT_DENY_LIST,
         help="regex of element labels never to click (default: log out, delete account, ...)",
     )
-    llm = scan.add_argument_group("LLM (defaults from the environment and .env)")
-    llm.add_argument("--provider", choices=providers.KNOWN, help="primary provider")
-    llm.add_argument("--fallback", metavar="NAMES", help="comma-separated fallbacks, or 'none'")
-    llm.add_argument("--env-file", type=Path, default=Path(".env"), help="settings file (.env)")
+    llm_arguments(scan)
     out = scan.add_argument_group("output")
     out.add_argument("--out", type=Path, help="report folder (reports/<host>-<time>)")
     out.add_argument(
@@ -132,7 +141,55 @@ def parser() -> argparse.ArgumentParser:
     )
     out.add_argument("--headed", action="store_true", help="show the browser window")
     out.add_argument("-q", "--quiet", action="store_true", help="only print the summary")
+    evaluate_parser(commands)
     return main
+
+
+def llm_arguments(command: argparse.ArgumentParser) -> None:
+    llm = command.add_argument_group("LLM (defaults from the environment and .env)")
+    llm.add_argument("--provider", choices=providers.KNOWN, help="primary provider")
+    llm.add_argument("--fallback", metavar="NAMES", help="comma-separated fallbacks, or 'none'")
+    llm.add_argument("--env-file", type=Path, default=Path(".env"), help="settings file (.env)")
+
+
+def evaluate_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    ev = commands.add_parser(
+        "evaluate",
+        help="measure recall and precision on the demo shop (FR-33)",
+        description="Run configurations of the agent several times against the demo shop and "
+        "score the reports against its planted bugs.",
+    )
+    ev.add_argument(
+        "--target",
+        type=http_url,
+        default="http://localhost:8080",
+        help="the demo shop with its bugs on (http://localhost:8080)",
+    )
+    ev.add_argument(
+        "--truth",
+        type=Path,
+        default=Path("demo-site/planted_bugs.json"),
+        help="ground truth (demo-site/planted_bugs.json)",
+    )
+    ev.add_argument(
+        "--config",
+        dest="configs",
+        action="append",
+        choices=list(harness.CONFIGS),
+        help="a configuration to evaluate; repeat to compare (default: ai and random)",
+    )
+    ev.add_argument("--runs", type=positive_int, default=3, help="runs per configuration (3)")
+    ev.add_argument("--steps", type=positive_int, default=30, help="steps per run (30)")
+    ev.add_argument("--minutes", type=positive_float, default=5.0, help="minutes per run (5)")
+    ev.add_argument("--seed", type=int, default=1, help="seed of the random baseline (1)")
+    ev.add_argument(
+        "--clean-target", type=http_url, help="the same shop with no bugs on, to count false alarms"
+    )
+    ev.add_argument(
+        "--clean-runs", type=non_negative_int, default=0, help="runs per configuration there (0)"
+    )
+    ev.add_argument("--out", type=Path, help="results folder (reports/eval-<time>)")
+    llm_arguments(ev)
 
 
 def default_out_dir(url: str, now: datetime | None = None) -> Path:
@@ -167,7 +224,9 @@ def summary(result: RunResult) -> str:
     )
 
 
-async def scan(args: argparse.Namespace, say: Callable[[str], None]) -> int:
+def llm_chain(args: argparse.Namespace, say: Callable[[str], None]) -> ProviderChain | None:
+    """The provider chain from .env, the environment and flags; ``None`` (after saying why)
+    when the settings cannot work."""
     providers.load_dotenv(args.env_file)
     settings = providers.LLMSettings.from_env(os.environ).with_overrides(
         args.provider, args.fallback
@@ -176,9 +235,35 @@ async def scan(args: argparse.Namespace, say: Callable[[str], None]) -> int:
         chain, notes = providers.build_chain(settings)
     except providers.ConfigError as exc:
         say(f"error: {exc}")
-        return EXIT_USAGE
+        return None
     for note in notes:
         say(f"note: {note}")
+    return chain
+
+
+@contextlib.contextmanager
+def ctrl_c_cancels(cancel: EventCancel, say: Callable[[str], None], what: str) -> Iterator[None]:
+    """The first Ctrl-C asks for a graceful stop; a second one aborts as usual."""
+    loop = asyncio.get_running_loop()
+
+    def on_interrupt() -> None:
+        say(f"Stopping {what} (Ctrl-C again to abort)...")
+        cancel.cancel()
+        loop.remove_signal_handler(signal.SIGINT)
+
+    with contextlib.suppress(NotImplementedError):  # Windows has no loop signal handlers
+        loop.add_signal_handler(signal.SIGINT, on_interrupt)
+    try:
+        yield
+    finally:
+        with contextlib.suppress(NotImplementedError):
+            loop.remove_signal_handler(signal.SIGINT)
+
+
+async def scan(args: argparse.Namespace, say: Callable[[str], None]) -> int:
+    chain = llm_chain(args, say)
+    if chain is None:
+        return EXIT_USAGE
     say(f"Scanning {args.url} with {chain.name} (up to {args.steps} steps, {args.minutes:g} min)")
 
     config = RunConfig(
@@ -194,21 +279,11 @@ async def scan(args: argparse.Namespace, say: Callable[[str], None]) -> int:
         slow_page_threshold_ms=args.slow_ms,
     )
     cancel = EventCancel()
-    loop = asyncio.get_running_loop()
-
-    def on_interrupt() -> None:
-        say("Stopping after the current step (Ctrl-C again to abort)...")
-        cancel.cancel()
-        loop.remove_signal_handler(signal.SIGINT)
-
-    with contextlib.suppress(NotImplementedError):  # Windows has no loop signal handlers
-        loop.add_signal_handler(signal.SIGINT, on_interrupt)
     try:
-        sink = MemorySink(log=None if args.quiet else say)
-        result = await AgentLoop(config, chain, sink=sink, cancel=cancel).run()
+        with ctrl_c_cancels(cancel, say, "after the current step"):
+            sink = MemorySink(log=None if args.quiet else say)
+            result = await AgentLoop(config, chain, sink=sink, cancel=cancel).run()
     finally:
-        with contextlib.suppress(NotImplementedError):
-            loop.remove_signal_handler(signal.SIGINT)
         await chain.aclose()
 
     out_dir = args.out or default_out_dir(args.url, result.started_at)
@@ -224,6 +299,53 @@ async def scan(args: argparse.Namespace, say: Callable[[str], None]) -> int:
     return exit_code(result, args.fail_on)
 
 
+async def evaluate(args: argparse.Namespace, say: Callable[[str], None]) -> int:
+    configs = [harness.CONFIGS[name] for name in dict.fromkeys(args.configs or ["ai", "random"])]
+    if not args.truth.is_file():
+        say(f"error: ground truth {args.truth} not found (use --truth)")
+        return EXIT_USAGE
+    if args.clean_runs and not args.clean_target:
+        say("error: --clean-runs needs --clean-target")
+        return EXIT_USAGE
+    chain = llm_chain(args, say) if any(c.llm for c in configs) else None
+    if any(c.llm for c in configs) and chain is None:
+        return EXIT_USAGE
+    out_dir = args.out or Path("reports") / datetime.now(UTC).strftime("eval-%Y%m%d-%H%M%S")
+    say(
+        f"Evaluating {', '.join(c.name for c in configs)} on {args.target}: {args.runs} run(s) "
+        f"each, {args.steps} steps, {args.minutes:g} min" + (f"; LLM {chain.name}" if chain else "")
+    )
+    cancel = EventCancel()
+    try:
+        with ctrl_c_cancels(cancel, say, "the evaluation"):
+            outcome = await harness.evaluate(
+                target=args.target,
+                truth_path=args.truth,
+                configs=configs,
+                runs=args.runs,
+                steps=args.steps,
+                minutes=args.minutes,
+                seed=args.seed,
+                out_dir=out_dir,
+                llm=chain,
+                clean_target=args.clean_target,
+                clean_runs=args.clean_runs,
+                say=say,
+                cancel=cancel,
+            )
+    finally:
+        if chain is not None:
+            await chain.aclose()
+    for s in outcome["summaries"]:
+        say(
+            f"{s.config}: recall {pct(s.recall)} (holdout {pct(s.recall_holdout)}), "
+            f"precision {pct(s.precision)}, {num(s.duration_s, 0)} s per run"
+        )
+    paths = outcome["paths"]
+    say(f"Results: {paths['summary.html']}  {paths['summary.md']}  {paths['results.json']}")
+    return EXIT_CANCELLED if await cancel.is_cancelled() else EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None, stdout: TextIO | None = None) -> int:
     stream = stdout or sys.stdout
 
@@ -231,7 +353,8 @@ def main(argv: Sequence[str] | None = None, stdout: TextIO | None = None) -> int
         print(line, file=stream, flush=True)
 
     args = parser().parse_args(argv)
-    return asyncio.run(scan(args, say))
+    command = evaluate if args.command == "evaluate" else scan
+    return asyncio.run(command(args, say))
 
 
 if __name__ == "__main__":  # pragma: no cover

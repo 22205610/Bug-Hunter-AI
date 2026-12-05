@@ -68,6 +68,14 @@ caused by bad input (VAL-3, VAL-5) may be reported as validation or network bugs
 **Freezing:** the list was frozen on 2026-12-05, before any agent tuning. Changing it needs a new
 `version` and a note in the evaluation report.
 
+**Changes**
+
+- **1.1.0** (2026-12-05): stricter keywords for VIS-1, VIS-3 and VIS-4. The generic words
+  `text`, `title`, `button` and `name` let any visual report on the right page count, including
+  a hallucinated "'Beeswax candle trio' overlaps the product image" credited as VIS-4 in an
+  early run. The keywords now name the actual defect. Bugs and paths are unchanged; the
+  change can only lower measured recall.
+
 ## How the bugs are tested
 
 `pytest` in this folder starts the shop on real ports and drives it with Chromium:

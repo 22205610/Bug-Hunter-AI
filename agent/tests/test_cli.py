@@ -18,7 +18,7 @@ from bughunter_agent.llm.chain import ProviderChain
 from bughunter_agent.llm.fake import ScriptedProvider
 from bughunter_agent.loop import RunConfig, RunResult
 from bughunter_agent.models import BugCategory, BugRecord, RunStatus, Severity
-from tests.helpers import Move, Tour
+from tests.helpers import TRUTH, Move, Tour
 
 ENV_KEYS = (
     "LLM_PROVIDER",
@@ -263,3 +263,96 @@ def test_visual_judge_is_opt_in(
     config = json.loads((tmp_path / "report.json").read_text())["run"]["config"]
     assert config["visual_judge"] is True
     assert config["logic_judge"] is True
+
+
+# --------------------------------------------------------------------------- evaluate
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["evaluate", "--runs", "0"], "must be at least 1"),
+        (["evaluate", "--clean-runs", "-1"], "must be 0 or more"),
+        (["evaluate", "--config", "best"], "invalid choice"),
+        (["evaluate", "--target", "localhost"], "is not an http(s) URL"),
+    ],
+)
+def test_bad_evaluate_arguments_exit_with_2(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(argv)
+    assert exit_info.value.code == cli.EXIT_USAGE
+    assert message in capsys.readouterr().err
+
+
+def test_evaluate_defaults() -> None:
+    args = cli.parser().parse_args(["evaluate"])
+    assert args.target == "http://localhost:8080"
+    assert args.truth == Path("demo-site/planted_bugs.json")
+    assert args.configs is None  # ai and random
+    assert (args.runs, args.steps, args.minutes, args.seed) == (3, 30, 5.0, 1)
+    assert (args.clean_target, args.clean_runs) == (None, 0)
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--truth", "missing.json"], "error: ground truth missing.json not found"),
+        (["--truth", str(TRUTH), "--clean-runs", "1"], "error: --clean-runs needs --clean-target"),
+    ],
+)
+def test_evaluate_refuses_what_cannot_work(extra: list[str], message: str) -> None:
+    code, text = run("evaluate", "--config", "random", *extra)
+    assert code == cli.EXIT_USAGE
+    assert message in text
+
+
+def test_evaluate_without_a_usable_llm_exits_with_2(tmp_path: Path) -> None:
+    code, text = run(
+        "evaluate", "--truth", str(TRUTH), "--provider", "gemini", "--fallback", "none",
+        "--env-file", str(tmp_path / "none.env"), "--out", str(tmp_path / "e"),
+    )  # fmt: skip
+    assert code == cli.EXIT_USAGE
+    assert "no usable LLM provider" in text
+    assert not (tmp_path / "e").exists()
+
+
+def test_evaluate_compares_ai_and_random(
+    shop: str, clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted(monkeypatch, tour(("go", "/products/4")))
+    code, text = run(
+        "evaluate", "--target", shop, "--truth", str(TRUTH), "--config", "ai-no-judges",
+        "--config", "random", "--config", "random", "--runs", "1", "--steps", "3",
+        "--minutes", "1", "--clean-target", clean_shop, "--clean-runs", "1",
+        "--env-file", str(tmp_path / "none.env"), "--out", str(tmp_path),
+    )  # fmt: skip
+    assert code == cli.EXIT_OK
+    assert f"Evaluating ai-no-judges, random on {shop}: 1 run(s) each" in text
+    assert "LLM scripted" in text
+    assert "[4/4] random on the clean shop, run 1..." in text
+    assert "ai-no-judges: recall " in text
+    assert "random: recall " in text
+    assert f"Results: {tmp_path / 'summary.html'}" in text
+    data = json.loads((tmp_path / "results.json").read_text())
+    assert [s["config"] for s in data["summaries"]] == ["ai-no-judges", "random"]
+    assert len(data["runs"]) == 4
+
+
+def test_ctrl_c_stops_the_evaluation_and_keeps_results(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupt(request: LLMRequest) -> str:
+        os.kill(os.getpid(), signal.SIGINT)
+        return Tour([], then="scroll")(request)
+
+    scripted(monkeypatch, ScriptedProvider(then=interrupt))
+    code, text = run(
+        "evaluate", "--target", clean_shop, "--truth", str(TRUTH), "--config", "ai-no-judges",
+        "--runs", "3", "--env-file", str(tmp_path / "none.env"), "--out", str(tmp_path),
+    )  # fmt: skip
+    assert code == cli.EXIT_CANCELLED
+    assert "Stopping the evaluation" in text
+    assert "Evaluation cancelled; results so far are kept." in text
+    assert len(json.loads((tmp_path / "results.json").read_text())["runs"]) == 1

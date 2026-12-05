@@ -325,3 +325,32 @@ flowchart LR
 | history_window / max_elements | 8 / 150 | env |
 | deny_list_regex | see §11 | env |
 | PROMPT_VERSION | 1 | code; stored in each run's config |
+
+## 14. Evaluation
+
+`bughunter evaluate` (`harness.py`, FR-33, US-29) runs each configuration N times against the
+demo shop with its bugs on and, optionally, against the clean shop. It keeps every run's full
+report and scores it against `demo-site/planted_bugs.json` (`evaluation.py`).
+
+| Configuration | Chooses actions | Judges |
+| --- | --- | --- |
+| ai | the LLM | logic judge |
+| ai-visual | the LLM | logic and visual judges |
+| ai-no-judges | the LLM | none |
+| random | `RandomProvider`: a random usable element, a random catalogue value (submitted half the time), 5% back, 5% scroll; seeded per run | none |
+
+The random baseline goes through the same loop, guardrails and detectors as the agent and
+never touches payment fields. The difference between `ai` and `random` therefore measures
+what the model's choices add.
+
+A report matches a planted bug when its category is listed, one of its paths matches
+`path_regex` and, when keywords are given, one appears in its title or description. A report
+that matches nothing is a false positive; every report on the clean shop is one.
+
+Outputs:
+
+- `results.json` (all numbers);
+- `summary.md`;
+- `summary.html`, with inline SVG charts, a table view under each chart, and no scripts.
+
+The outputs are rewritten after every run.

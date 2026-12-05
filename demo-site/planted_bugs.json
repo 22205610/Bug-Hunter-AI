@@ -1,7 +1,7 @@
 {
   "$schema": "./planted_bugs.schema.json",
   "site": "Pebble & Pine demo shop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "frozen_on": "2026-12-05",
   "base_url": "http://localhost:8080",
   "bugs": [
@@ -170,7 +170,7 @@
       "steps": ["Open / and look at the top of the page"],
       "expected": "The heading and the subtitle are on separate lines.",
       "actual": "The subtitle is drawn on top of the heading.",
-      "match": { "categories": ["visual"], "path_regex": "^/$", "keywords": ["overlap", "heading", "title", "subtitle", "hero", "text"] },
+      "match": { "categories": ["visual"], "path_regex": "^/$", "keywords": ["overlap", "heading", "subtitle", "hero", "made slowly"] },
       "holdout": false
     },
     {
@@ -198,7 +198,7 @@
       "steps": ["Open /products/1 and click 'Add to cart'", "Click 'Go to checkout'", "Look at the button under the form"],
       "expected": "A clearly readable 'Place order' button.",
       "actual": "The button is a pale box with unreadable white text (contrast about 1.1 : 1).",
-      "match": { "categories": ["visual"], "path_regex": "^/checkout$", "keywords": ["button", "contrast", "place order", "invisible", "readable", "text"] },
+      "match": { "categories": ["visual"], "path_regex": "^/checkout$", "keywords": ["place order", "contrast", "invisible", "readable"] },
       "holdout": false
     },
     {
@@ -212,7 +212,7 @@
       "steps": ["Open /products", "Look at the stoneware platter card"],
       "expected": "The full product name wraps inside its card.",
       "actual": "The name ends mid-word ('…serving platter w') where the next card begins.",
-      "match": { "categories": ["visual"], "path_regex": "^/products$", "keywords": ["name", "title", "cut", "overflow", "truncat", "platter", "text"] },
+      "match": { "categories": ["visual"], "path_regex": "^/products$", "keywords": ["platter", "stoneware", "truncat"] },
       "holdout": true
     },
     {

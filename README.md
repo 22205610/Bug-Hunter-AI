@@ -66,6 +66,29 @@ and still writes the reports. Exit codes, for use in CI: `0` no bug at or above 
 failed, `130` cancelled. Only scan sites you own or may test (see
 [Responsible use](#responsible-use)).
 
+## Measure the agent (evaluation)
+
+`bughunter evaluate` runs configurations of the agent several times against the demo shop,
+matches every report with the planted bugs in `demo-site/planted_bugs.json` and writes
+`summary.html` (charts), `summary.md` and `results.json`, plus each run's full report, into
+`reports/eval-<time>/` (or `--out DIR`). Configurations: `ai` (LLM chooses actions, detectors
+and the logic judge), `ai-visual` (plus the visual judge), `ai-no-judges` and `random` (a
+seeded random-click baseline with the same detectors). To reproduce the comparison, start a
+buggy and a clean shop, then run from the repository root:
+
+```bash
+DEMO_BUGS=all  .venv/bin/uvicorn bughunter_demo.main:create_app --factory --port 8080 &
+DEMO_BUGS=none .venv/bin/uvicorn bughunter_demo.main:create_app --factory --port 8081 &
+.venv/bin/bughunter evaluate --config ai --config random --runs 10 --seed 1 \
+    --clean-target http://localhost:8081 --clean-runs 2
+```
+
+It reports recall (overall, per category, for the holdout bugs alone), precision, false
+positives per run, false alarms on the clean shop, mean time, the share of runs within five
+minutes and LLM calls per run. The random baseline repeats exactly for the same seed; LLM runs
+vary, which the recall standard deviation shows (NFR-7). Results are rewritten after every run,
+so Ctrl-C keeps what is done.
+
 ## Local development (without Docker)
 
 Requirements: Python 3.12+, Node.js 24.15+.

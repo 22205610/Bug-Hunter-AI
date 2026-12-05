@@ -69,3 +69,6 @@ async def eventually(check: Callable[[], bool], timeout_s: float = 10.0) -> None
         if time.monotonic() > deadline:
             raise AssertionError(f"condition not met within {timeout_s} s")
         await asyncio.sleep(0.05)
+
+
+TRUTH = Path(__file__).resolve().parents[2] / "demo-site" / "planted_bugs.json"
