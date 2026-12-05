@@ -34,15 +34,22 @@ MODES: dict[str, str] = {
 
 
 class LiveServer:
+    """Runs the shop with uvicorn in a thread, on a socket bound up front (no port race)."""
+
     def __init__(self, settings: Settings) -> None:
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            self.port = sock.getsockname()[1]
-        config = uvicorn.Config(
-            create_app(settings), host="127.0.0.1", port=self.port, log_level="critical"
-        )
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        config = uvicorn.Config(create_app(settings), log_level="critical")
         self.server = uvicorn.Server(config)
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.error: BaseException | None = None
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self) -> None:
+        try:
+            self.server.run(sockets=[self.sock])
+        except BaseException as exc:  # including SystemExit, which uvicorn uses on failure
+            self.error = exc
 
     @property
     def base_url(self) -> str:
@@ -50,15 +57,16 @@ class LiveServer:
 
     def start(self) -> None:
         self.thread.start()
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 30
         while not self.server.started:
-            if time.monotonic() > deadline:
-                raise RuntimeError("demo server did not start")
+            if not self.thread.is_alive() or time.monotonic() > deadline:
+                raise RuntimeError(f"demo server did not start: {self.error!r}")
             time.sleep(0.02)
 
     def stop(self) -> None:
         self.server.should_exit = True
         self.thread.join(timeout=10)
+        self.sock.close()
 
 
 @pytest.fixture(scope="session")
