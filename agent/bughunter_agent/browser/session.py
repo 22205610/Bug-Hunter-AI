@@ -99,6 +99,7 @@ class BrowserSession:
         self._evidence = Evidence()
         self._started = time.perf_counter()
         self._tasks: set[asyncio.Task[None]] = set()
+        self._opening = False  # True while the session opens a page of its own
 
     @property
     def page(self) -> Page:
@@ -146,6 +147,22 @@ class BrowserSession:
             if self._pw is not None:
                 await self._pw.stop()
         self._browser = self._pw = self._context = self._page = None
+
+    async def recover(self) -> None:
+        """Replace a crashed or stuck page with a fresh one on the start page."""
+        if self._context is None:
+            raise RuntimeError("browser session is not started")
+        old = self._page
+        self._opening = True
+        try:
+            self._page = await self._context.new_page()
+        finally:
+            self._opening = False
+        self._attach(self._page)
+        if old is not None:
+            with contextlib.suppress(PlaywrightError):
+                await old.close()
+        await self._page.goto(self.config.base_url, wait_until="load")
 
     # ------------------------------------------------------------------ evidence
 
@@ -206,7 +223,7 @@ class BrowserSession:
 
     def _on_new_page(self, page: Page) -> None:
         """Stay in one tab: pop-ups and target=_blank pages are closed."""
-        if page is not self._page:
+        if page is not self._page and not self._opening:
             self._evidence.blocked.append(f"new tab: {page.url}")
             self._spawn(page.close())
 

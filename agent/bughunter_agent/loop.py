@@ -1,0 +1,396 @@
+"""The agent loop: Observe -> Think -> Act -> Check, until finish, a limit or cancel (§1-§3).
+
+Nothing inside a step can end the run (NFR-5): failed actions, broken pages, detector errors and
+judge failures all become recorded outcomes. Only two things are fatal - every LLM provider is
+down, or the browser cannot start - and then the run ends as ``failed`` with its steps and bugs
+kept.
+"""
+
+import contextlib
+import logging
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from urllib.parse import urldefrag
+
+from playwright.async_api import Error as PlaywrightError
+
+from bughunter_agent import detectors as detector_registry
+from bughunter_agent.actions import same_origin
+from bughunter_agent.browser.executor import ActResult, execute
+from bughunter_agent.browser.observe import Snapshot, observe
+from bughunter_agent.browser.session import BrowserConfig, BrowserSession, Evidence
+from bughunter_agent.bugs import BugTracker
+from bughunter_agent.detectors import Detector, DetectorConfig, RunContext, StepContext
+from bughunter_agent.guardrails import DEFAULT_DENY_LIST, Guard
+from bughunter_agent.inputs import TypedInput, classify
+from bughunter_agent.judge import Judge
+from bughunter_agent.llm.base import LLMError, LLMProvider
+from bughunter_agent.models import (
+    Action,
+    BugCategory,
+    BugRecord,
+    ClickAction,
+    Finding,
+    FinishAction,
+    NavigateAction,
+    Observation,
+    RunStatus,
+    SelectAction,
+    StepOutcome,
+    StepRecord,
+    TypeAction,
+)
+from bughunter_agent.planner import Decision, Planner
+from bughunter_agent.prompts import PROMPT_VERSION
+from bughunter_agent.sinks import CancelToken, EventSink, MemorySink, NeverCancel
+
+log = logging.getLogger(__name__)
+ALL_CATEGORIES = tuple(BugCategory)
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    base_url: str
+    max_steps: int = 30
+    max_duration_s: float = 300.0
+    detectors: tuple[BugCategory, ...] = ALL_CATEGORIES
+    judges: bool = True  # LLM judges for visual and logic bugs
+    focus: str | None = None
+    deny_list_regex: str = DEFAULT_DENY_LIST
+    headless: bool = True
+    slow_page_threshold_ms: int = 3_000
+    navigation_timeout_ms: int = 15_000
+    action_timeout_ms: int = 10_000
+    visual_confidence_threshold: float = 0.6
+    history_window: int = 8
+    max_elements: int = 150
+    max_repairs: int = 2
+    judge_time_reserve: float = 0.2  # skip judges in the last 20% of the time budget
+    prompt_version: str = PROMPT_VERSION
+
+
+@dataclass
+class RunStats:
+    steps: int = 0
+    llm_calls: int = 0
+    invalid_llm_outputs: int = 0
+    fallback_actions: int = 0
+    blocked_actions: int = 0
+    failed_actions: int = 0
+    judge_calls: int = 0
+    judge_invalid_outputs: int = 0
+    detector_errors: int = 0
+    duration_s: float = 0.0
+
+
+@dataclass
+class RunResult:
+    status: RunStatus
+    message: str | None
+    config: RunConfig
+    steps: list[StepRecord] = field(default_factory=list)
+    bugs: list[BugRecord] = field(default_factory=list)
+    stats: RunStats = field(default_factory=RunStats)
+
+
+class AgentLoop:
+    def __init__(
+        self,
+        config: RunConfig,
+        llm: LLMProvider,
+        *,
+        sink: EventSink | None = None,
+        cancel: CancelToken | None = None,
+        detectors: Sequence[Detector] | None = None,
+        judge_llm: LLMProvider | None = None,
+    ) -> None:
+        self.config = config
+        self.sink: EventSink = sink or MemorySink()
+        self.cancel: CancelToken = cancel or NeverCancel()
+        self.guard = Guard(config.base_url, config.deny_list_regex)
+        self.planner = Planner(
+            llm,
+            config.base_url,
+            self.guard,
+            max_steps=config.max_steps,
+            max_repairs=config.max_repairs,
+            history_window=config.history_window,
+            focus=config.focus,
+            deny_list=config.deny_list_regex,
+        )
+        self.judge = (
+            Judge(judge_llm or llm, config.visual_confidence_threshold) if config.judges else None
+        )
+        self.detectors = (
+            list(detectors) if detectors is not None else detector_registry.build(config.detectors)
+        )
+        self.detector_config = DetectorConfig(
+            slow_page_threshold_ms=config.slow_page_threshold_ms,
+            visual_confidence_threshold=config.visual_confidence_threshold,
+        )
+        self.tracker = BugTracker(config.base_url)
+        self.run_ctx = RunContext(config.base_url, self.detector_config)
+        self.history: list[StepRecord] = []
+        self.visited: list[str] = []
+        self.pending_inputs: dict[str | None, list[TypedInput]] = {}
+        self.stats = RunStats()
+        self._start = 0.0
+
+    # ------------------------------------------------------------------ public
+
+    async def run(self) -> RunResult:
+        self._start = time.monotonic()
+        await self.sink.run_status(RunStatus.RUNNING)
+        status, message = RunStatus.FAILED, "unknown error"
+        browser = BrowserConfig(
+            base_url=self.config.base_url,
+            headless=self.config.headless,
+            action_timeout_ms=self.config.action_timeout_ms,
+            navigation_timeout_ms=self.config.navigation_timeout_ms,
+        )
+        try:
+            async with BrowserSession(browser) as session:
+                status, message = await self._steps(session)
+                await self._run_end_checks()
+        except PlaywrightError as exc:
+            status, message = RunStatus.FAILED, f"browser error: {str(exc).splitlines()[0]}"
+        self.stats.duration_s = round(time.monotonic() - self._start, 2)
+        await self.sink.run_status(status, message)
+        return RunResult(
+            status=status,
+            message=message,
+            config=self.config,
+            steps=list(self.history),
+            bugs=sorted(self.tracker.bugs.values(), key=lambda b: (-b.severity.rank, b.first_step)),
+            stats=self.stats,
+        )
+
+    # ------------------------------------------------------------------ loop
+
+    def _elapsed(self) -> float:
+        return time.monotonic() - self._start
+
+    async def _limits(self) -> tuple[RunStatus, str] | None:
+        if await self.cancel.is_cancelled():
+            return RunStatus.CANCELLED, "cancelled by the user"
+        if len(self.history) >= self.config.max_steps:
+            return RunStatus.COMPLETED, f"reached the limit of {self.config.max_steps} steps"
+        if self._elapsed() >= self.config.max_duration_s:
+            return (
+                RunStatus.TIMED_OUT,
+                f"reached the time limit of {self.config.max_duration_s:g} s",
+            )
+        return None
+
+    async def _steps(self, session: BrowserSession) -> tuple[RunStatus, str]:
+        snapshot = await observe(session.page, 0, self.config.max_elements)  # about:blank
+        start = NavigateAction(url=self.config.base_url, reasoning="Open the start page.")
+        first = True
+        while True:
+            stop = await self._limits()
+            if stop is not None:
+                return stop
+            step_start = time.monotonic()
+            if first:
+                decision = Decision(action=start)
+                first = False
+            else:
+                try:
+                    decision = await self.planner.decide(
+                        snapshot,
+                        history=self.history,
+                        visited=self.visited,
+                        bug_titles=self.tracker.titles,
+                        seconds_left=max(0.0, self.config.max_duration_s - self._elapsed()),
+                    )
+                except LLMError as exc:  # a chain only raises once every provider failed
+                    return RunStatus.FAILED, f"no LLM available: {exc}"
+                self._count(decision)
+                if isinstance(decision.action, FinishAction):
+                    return RunStatus.COMPLETED, f"the agent finished: {decision.action.reasoning}"
+            snapshot = await self._step(session, snapshot, decision, step_start)
+
+    async def _step(
+        self, session: BrowserSession, before: Snapshot, decision: Decision, step_start: float
+    ) -> Snapshot:
+        action = decision.action
+        index = len(self.history) + 1
+        observation = before.observation
+        target = (
+            observation.element(action.element_id)
+            if isinstance(action, ClickAction | TypeAction | SelectAction)
+            else None
+        )
+        label = target.label if target else None
+        blocked = self.guard.check(action, observation)
+        if blocked is not None:
+            self.stats.blocked_actions += 1
+            await self._record(
+                StepRecord(
+                    index=index,
+                    url_before=observation.url,
+                    url_after=observation.url,
+                    action=action,
+                    target_label=label,
+                    outcome=StepOutcome.BLOCKED,
+                    error=blocked,
+                    duration_ms=int((time.monotonic() - step_start) * 1000),
+                    llm_calls=decision.llm_calls,
+                    invalid_llm_outputs=decision.invalid_outputs,
+                    used_fallback=decision.used_fallback,
+                    screenshot=before.screenshot,
+                ),
+                [],
+            )
+            return before
+
+        session.start_step()
+        result = await execute(session, action, index)
+        evidence = session.finish_step()
+        after, recovered = await self._observe_after(session, index)
+        if recovered:
+            result = ActResult(StepOutcome.FAILED, recovered, result.duration_ms)
+        if result.outcome is StepOutcome.FAILED:
+            self.stats.failed_actions += 1
+        self._track_links(after.observation, evidence)
+        submitted = self._track_inputs(action, observation, result.outcome)
+        ctx = StepContext(
+            step=index,
+            base_url=self.config.base_url,
+            action=action,
+            target=target,
+            outcome=result.outcome,
+            before=before,
+            after=after,
+            evidence=evidence,
+            config=self.detector_config,
+            judge=self.judge,
+            submitted_inputs=submitted,
+            page_text=await self._page_text(session) if submitted else "",
+            judges_allowed=self._elapsed()
+            < (1 - self.config.judge_time_reserve) * self.config.max_duration_s,
+        )
+        findings: list[Finding] = []
+        for detector in self.detectors:
+            try:
+                findings += await detector.on_step(ctx)
+            except (LLMError, PlaywrightError, ValueError, KeyError, TypeError) as exc:
+                self.stats.detector_errors += 1
+                log.warning("detector %s failed: %s", detector.name, exc)
+        record = StepRecord(
+            index=index,
+            url_before=observation.url,
+            url_after=after.observation.url,
+            action=action,
+            target_label=label,
+            outcome=result.outcome,
+            error=result.error,
+            duration_ms=int((time.monotonic() - step_start) * 1000),
+            llm_calls=decision.llm_calls,
+            invalid_llm_outputs=decision.invalid_outputs,
+            used_fallback=decision.used_fallback,
+            screenshot=after.screenshot,
+        )
+        await self._record(record, findings, after.screenshot)
+        if after.observation.url not in self.visited:
+            self.visited.append(after.observation.url)
+        return after
+
+    async def _record(
+        self, record: StepRecord, findings: list[Finding], screenshot: bytes | None = None
+    ) -> None:
+        self.history.append(record)
+        self.stats.steps = len(self.history)
+        results = self.tracker.add(
+            findings, step=record.index, history=self.history, screenshot=screenshot
+        )
+        record.bug_fingerprints = [bug.fingerprint for bug, _ in results]
+        await self.sink.step_completed(record)
+        for bug, is_new in results:
+            await self.sink.bug_found(bug, is_new)
+
+    async def _run_end_checks(self) -> None:
+        findings: list[Finding] = []
+        for detector in self.detectors:
+            try:
+                findings += await detector.on_run_end(self.run_ctx)
+            except Exception as exc:
+                self.stats.detector_errors += 1
+                log.warning("detector %s failed at run end: %s", detector.name, exc)
+        for bug, is_new in self.tracker.add(
+            findings, step=len(self.history), history=[], screenshot=None
+        ):
+            await self.sink.bug_found(bug, is_new)
+        if self.judge is not None:
+            self.stats.judge_calls = self.judge.stats.calls
+            self.stats.judge_invalid_outputs = self.judge.stats.invalid_outputs
+
+    # ------------------------------------------------------------------ helpers
+
+    def _count(self, decision: Decision) -> None:
+        self.stats.llm_calls += decision.llm_calls
+        self.stats.invalid_llm_outputs += decision.invalid_outputs
+        self.stats.fallback_actions += int(decision.used_fallback)
+
+    async def _observe_after(
+        self, session: BrowserSession, index: int
+    ) -> tuple[Snapshot, str | None]:
+        """Observe after acting; if the page is broken, reload the start page (state Recover)."""
+        try:
+            return await observe(session.page, index, self.config.max_elements), None
+        except PlaywrightError as exc:
+            problem = (
+                f"page could not be observed ({str(exc).splitlines()[0]}); reloaded the start page"
+            )
+        try:
+            await session.recover()
+            return await observe(session.page, index, self.config.max_elements), problem
+        except PlaywrightError as exc:
+            raise PlaywrightError(f"cannot recover the page: {exc}") from exc
+
+    def _track_links(self, observation: Observation, evidence: Evidence) -> None:
+        for element in observation.elements:
+            if element.href and same_origin(element.href, self.config.base_url):
+                self.run_ctx.links.setdefault(urldefrag(element.href).url, observation.url)
+        for response in evidence.responses:
+            if response.resource_type == "document":
+                self.run_ctx.statuses[urldefrag(response.url).url] = response.status
+
+    def _track_inputs(
+        self, action: Action, observation: Observation, outcome: StepOutcome
+    ) -> list[TypedInput]:
+        """Remember typed values per form; return the inputs of a form this action submitted."""
+        if outcome is not StepOutcome.SUCCESS:
+            return []
+        if isinstance(action, TypeAction):
+            element = observation.element(action.element_id)
+            if element is None:
+                return []
+            pending = self.pending_inputs.setdefault(element.form_id, [])
+            pending[:] = [i for i in pending if i.element_id != element.id]
+            pending.append(
+                TypedInput(
+                    element_id=element.id,
+                    label=element.label,
+                    value=action.text,
+                    input_class=classify(action.text, element, pending),
+                    form_id=element.form_id,
+                    input_type=element.type,
+                )
+            )
+            if action.submit:
+                return self.pending_inputs.pop(element.form_id, [])
+            return []
+        if isinstance(action, ClickAction):
+            element = observation.element(action.element_id)
+            if element is not None and element.form_id and element.role == "button":
+                return self.pending_inputs.pop(element.form_id, [])
+        return []
+
+    @staticmethod
+    async def _page_text(session: BrowserSession) -> str:
+        with contextlib.suppress(PlaywrightError):
+            text = await session.page.evaluate("document.body ? document.body.innerText : ''")
+            return str(text)[:3000]
+        return ""

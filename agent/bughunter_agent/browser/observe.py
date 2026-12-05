@@ -41,7 +41,8 @@ class Snapshot:
     def page_key(self) -> str:
         """Identifies 'the same page in the same state' for caching judge calls."""
         ids = ",".join(e.id for e in self.observation.elements)
-        key = f"{self.observation.url.split('#')[0]}|{self.observation.title}|{ids}"
+        messages = "|".join(self.observation.messages or [])  # a new banner is a new state
+        key = f"{self.observation.url.split('#')[0]}|{self.observation.title}|{ids}|{messages}"
         return hashlib.sha1(key.encode()).hexdigest()  # noqa: S324
 
 

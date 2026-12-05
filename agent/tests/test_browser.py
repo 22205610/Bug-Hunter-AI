@@ -351,3 +351,23 @@ async def test_guard_layer_2_blocks_payment_hosts_and_new_tabs(
     assert "https://api.stripe.com/v1/charges" in evidence.blocked
     assert any(b.startswith("new tab:") for b in evidence.blocked)
     assert len(page.context.pages) == 1
+
+
+async def test_recover_replaces_a_closed_page(
+    clean_session: BrowserSession, clean_shop: str
+) -> None:
+    old = clean_session.page
+    await old.goto(f"{clean_shop}/deals")
+    await old.close()
+    await clean_session.recover()
+    assert clean_session.page is not old
+    assert clean_session.page.url.rstrip("/") == clean_shop
+    clean_session.start_step()
+    await clean_session.page.evaluate("console.error('after recovery')")
+    await clean_session.page.wait_for_timeout(100)
+    assert [c.text for c in clean_session.finish_step().console] == ["after recovery"]
+
+
+async def test_recover_needs_a_started_session(clean_shop: str) -> None:
+    with pytest.raises(RuntimeError, match="not started"):
+        await BrowserSession(BrowserConfig(base_url=clean_shop)).recover()

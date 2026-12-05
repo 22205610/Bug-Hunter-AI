@@ -188,7 +188,8 @@ class Finding(BaseModel):
     severity: Severity
     title: str = Field(min_length=3, max_length=200)
     description: str
-    url: str
+    url: str  # the page where the bug was seen
+    location: str | None = None  # URL that identifies the bug, if not the page (e.g. a request)
     signature: str  # category-specific part of the fingerprint (agent-design §9)
     detector: str
     evidence: dict[str, object] = Field(default_factory=dict)
