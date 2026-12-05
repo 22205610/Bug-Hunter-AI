@@ -1,0 +1,22 @@
+[project]
+name = "bughunter-worker"
+version = "0.1.0"
+description = "Bug Hunter background job runner (ARQ + Redis)"
+requires-python = ">=3.12"
+dependencies = ["arq>=0.26", "pydantic-settings>=2.6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "pytest-cov>=6.0", "mypy>=1.13", "ruff>=0.8"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["bughunter_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--cov=bughunter_worker --cov-report=term-missing --cov-fail-under=70"
