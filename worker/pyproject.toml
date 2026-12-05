@@ -3,7 +3,12 @@ name = "bughunter-worker"
 version = "0.1.0"
 description = "Bug Hunter background job runner (ARQ + Redis)"
 requires-python = ">=3.12"
-dependencies = ["arq>=0.26", "pydantic-settings>=2.6"]
+dependencies = [
+    "arq>=0.26",
+    "pydantic-settings>=2.6",
+    # Must match the Playwright Docker base image tag in worker/Dockerfile.
+    "playwright==1.65.3",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "pytest-cov>=6.0", "mypy>=1.13", "ruff>=0.8"]

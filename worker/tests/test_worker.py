@@ -2,7 +2,7 @@ import pytest
 
 from bughunter_worker.config import WorkerConfig
 from bughunter_worker.main import WorkerSettings
-from bughunter_worker.tasks import ping
+from bughunter_worker.tasks import browser_check, ping
 
 
 async def test_ping_returns_pong() -> None:
@@ -30,3 +30,13 @@ def test_redis_settings_parsed_from_dsn() -> None:
     settings = WorkerSettings.redis_settings
     assert settings.host
     assert isinstance(settings.port, int)
+
+
+def test_worker_registers_browser_check() -> None:
+    assert browser_check in WorkerSettings.functions
+
+
+async def test_browser_check_launches_chromium() -> None:
+    version = await browser_check({})
+
+    assert version.split(".")[0].isdigit()
