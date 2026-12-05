@@ -68,6 +68,15 @@ services:
       postgres:
         condition: service_healthy
 
+  demo-site:
+    # Deliberately buggy shop: the demo target and evaluation ground truth (demo-site/README.md).
+    build: ./demo-site
+    environment:
+      DEMO_BUGS: ${DEMO_BUGS:-all}
+      DEMO_SLOW_SCALE: ${DEMO_SLOW_SCALE:-1.0}
+    ports:
+      - "8080:8080"
+
   frontend:
     build:
       context: ./frontend

@@ -11,7 +11,7 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED = {"postgres", "redis", "backend", "worker", "frontend"}
+EXPECTED = {"postgres", "redis", "backend", "worker", "demo-site", "frontend"}
 
 
 def main(compose_file: Path = ROOT / "docker-compose.yml") -> int:

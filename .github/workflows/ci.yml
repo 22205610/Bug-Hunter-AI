@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [backend, agent, worker]
+        package: [backend, agent, worker, demo-site]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -77,8 +77,8 @@ jobs:
           cache-dependency-path: ${{ matrix.package }}/pyproject.toml
       - name: Install
         run: pip install -e "./${{ matrix.package }}[dev]"
-      - name: Install Chromium (worker only)
-        if: matrix.package == 'worker'
+      - name: Install Chromium (worker and demo-site)
+        if: matrix.package == 'worker' || matrix.package == 'demo-site'
         run: python -m playwright install --with-deps chromium
       - name: Lint (ruff)
         run: ruff check ${{ matrix.package }}
@@ -131,6 +131,9 @@ jobs:
         run: |
           curl -fsS http://localhost:8000/api/health
           curl -fsS http://localhost:3000/ | grep -q "Bug Hunter"
+          curl -fsS http://localhost:8080/healthz
+          curl -fsS http://localhost:8080/ | grep -q "Pebble &amp; Pine"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/products/4)" = 500  # NET-2 is on
       - name: Chromium works inside the worker image
         run: docker compose exec -T worker python -c "import asyncio; from bughunter_worker.tasks import browser_check; print(asyncio.run(browser_check({})))"
       - name: Show logs on failure
