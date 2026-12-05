@@ -1,0 +1,63 @@
+{
+  "step": 4,
+  "url": "http://demo-site:8080/checkout",
+  "title": "Checkout - DemoShop",
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "scroll_y": 0,
+    "page_height": 1900
+  },
+  "elements": [
+    {
+      "id": "e-0b9d4e",
+      "role": "textbox",
+      "tag": "input",
+      "type": "number",
+      "label": "Age",
+      "required": true,
+      "constraints": {
+        "min": "18",
+        "max": "120"
+      },
+      "form_id": "f-1"
+    },
+    {
+      "id": "e-5c11aa",
+      "role": "textbox",
+      "tag": "input",
+      "type": "text",
+      "label": "Card number",
+      "form_id": "f-1"
+    },
+    {
+      "id": "e-3fa2c1",
+      "role": "button",
+      "tag": "button",
+      "label": "Pay now",
+      "form_id": "f-1"
+    },
+    {
+      "id": "e-9e0f12",
+      "role": "link",
+      "tag": "a",
+      "label": "Back to cart",
+      "href": "/cart"
+    }
+  ],
+  "forms": [
+    {
+      "id": "f-1",
+      "name": "checkout",
+      "field_ids": [
+        "e-0b9d4e",
+        "e-5c11aa",
+        "e-3fa2c1"
+      ],
+      "is_payment": true
+    }
+  ],
+  "messages": [
+    "Please fill in all required fields."
+  ]
+}

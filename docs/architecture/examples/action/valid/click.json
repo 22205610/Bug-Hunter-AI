@@ -1,0 +1,6 @@
+{
+  "type": "click",
+  "element_id": "e-3fa2c1",
+  "reasoning": "Open the cart to test quantity input.",
+  "test_intent": "explore"
+}

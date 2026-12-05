@@ -1,0 +1,7 @@
+{
+  "type": "type",
+  "element_id": "e-0b9d4e-2",
+  "text": "",
+  "reasoning": "Second field with the same signature; submit empty.",
+  "test_intent": "empty"
+}

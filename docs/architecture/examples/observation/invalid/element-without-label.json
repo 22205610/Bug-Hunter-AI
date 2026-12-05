@@ -1,0 +1,18 @@
+{
+  "step": 0,
+  "url": "http://x/",
+  "title": "",
+  "viewport": {
+    "width": 1,
+    "height": 1,
+    "scroll_y": 0,
+    "page_height": 1
+  },
+  "elements": [
+    {
+      "id": "e-000001",
+      "role": "button",
+      "tag": "button"
+    }
+  ]
+}

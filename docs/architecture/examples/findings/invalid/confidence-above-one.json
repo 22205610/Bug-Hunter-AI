@@ -1,0 +1,10 @@
+{
+  "findings": [
+    {
+      "title": "x x",
+      "description": "x x",
+      "severity": "low",
+      "confidence": 1.5
+    }
+  ]
+}

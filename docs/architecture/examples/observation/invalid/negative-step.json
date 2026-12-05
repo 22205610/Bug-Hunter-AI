@@ -1,0 +1,12 @@
+{
+  "step": -1,
+  "url": "http://x/",
+  "title": "",
+  "viewport": {
+    "width": 1,
+    "height": 1,
+    "scroll_y": 0,
+    "page_height": 1
+  },
+  "elements": []
+}

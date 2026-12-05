@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "title": "Pay button overlaps text",
+      "description": "The PAY NOW button covers the shipping notice.",
+      "severity": "medium",
+      "confidence": 0.82,
+      "element_id": "e-3fa2c1"
+    }
+  ]
+}

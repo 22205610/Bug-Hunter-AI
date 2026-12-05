@@ -8,3 +8,8 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0001](0001-arq-for-background-jobs.md) | ARQ (not Celery) for background jobs | Accepted |
 | [0002](0002-ollama-local-llm-fallback.md) | Ollama as local fallback LLM provider | Accepted |
 | [0003](0003-jwt-in-httponly-cookies.md) | JWT in httpOnly cookies, not localStorage | Accepted (implement in Phase 5) |
+| [0004](0004-strict-json-action-schema.md) | Strict JSON action schema with validation and repair | Accepted |
+| [0005](0005-stable-element-ids.md) | Stable, content-derived element IDs | Accepted |
+| [0006](0006-live-events-pubsub-with-replay.md) | Live events via Redis pub/sub with a persisted replay log | Accepted |
+| [0007](0007-agent-as-pure-library.md) | The agent is a pure library behind interfaces | Accepted |
+| [0008](0008-deterministic-detectors-first.md) | Deterministic detectors first; LLM only where code cannot judge | Accepted |

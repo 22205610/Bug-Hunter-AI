@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bughunter.local/schemas/run-event.schema.json",
+  "title": "RunEvent",
+  "description": "Live event streamed over WebSocket /api/ws/runs/{run_id} and stored for replay (FR-27, ADR 0006). 'seq' increases by 1 per run with no gaps, so clients detect and fill missed events.",
+  "type": "object",
+  "required": ["run_id", "seq", "type", "ts", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": { "type": "string", "format": "uuid" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "ts": { "type": "string", "format": "date-time" },
+    "type": { "enum": ["run.status", "step.completed", "bug.found", "run.finished"] },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "run.status" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["status"],
+            "additionalProperties": false,
+            "properties": {
+              "status": { "$ref": "#/$defs/runStatus" },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "step.completed" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["index", "url", "action", "outcome", "duration_ms"],
+            "additionalProperties": false,
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "url": { "type": "string" },
+              "action": { "type": "object", "required": ["type"] },
+              "outcome": { "enum": ["success", "failed", "blocked", "skipped"] },
+              "duration_ms": { "type": "integer", "minimum": 0 },
+              "screenshot_id": { "type": "string", "format": "uuid" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "bug.found" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["bug_id", "title", "category", "severity", "occurrences"],
+            "additionalProperties": false,
+            "properties": {
+              "bug_id": { "type": "string", "format": "uuid" },
+              "title": { "type": "string" },
+              "category": { "enum": ["console", "network", "performance", "visual", "validation"] },
+              "severity": { "enum": ["critical", "high", "medium", "low"] },
+              "occurrences": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "run.finished" } } },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": ["status", "steps", "bugs"],
+            "additionalProperties": false,
+            "properties": {
+              "status": { "enum": ["completed", "failed", "cancelled", "timed_out"] },
+              "steps": { "type": "integer", "minimum": 0 },
+              "bugs": { "type": "integer", "minimum": 0 },
+              "error": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "runStatus": { "enum": ["queued", "running", "completed", "failed", "cancelled", "timed_out"] }
+  }
+}

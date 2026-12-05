@@ -1,0 +1,6 @@
+{
+  "type": "navigate",
+  "url": "/products?page=999",
+  "reasoning": "Out-of-range page number.",
+  "test_intent": "boundary"
+}

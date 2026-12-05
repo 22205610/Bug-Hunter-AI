@@ -1,0 +1,5 @@
+{
+  "type": "navigate",
+  "url": "javascript:alert(1)",
+  "reasoning": "x"
+}

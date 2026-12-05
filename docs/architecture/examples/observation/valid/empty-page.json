@@ -1,0 +1,12 @@
+{
+  "step": 0,
+  "url": "http://demo-site:8080/",
+  "title": "",
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "scroll_y": 0,
+    "page_height": 800
+  },
+  "elements": []
+}

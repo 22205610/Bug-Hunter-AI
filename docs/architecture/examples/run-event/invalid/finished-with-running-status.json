@@ -1,0 +1,11 @@
+{
+  "run_id": "3f1c2b8e-6a0d-4c7e-9b1a-2d4e6f8a0b1c",
+  "seq": 9,
+  "ts": "2026-12-05T10:00:00Z",
+  "type": "run.finished",
+  "data": {
+    "status": "running",
+    "steps": 1,
+    "bugs": 0
+  }
+}

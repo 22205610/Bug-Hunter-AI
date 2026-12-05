@@ -1,0 +1,831 @@
+openapi: 3.1.0
+info:
+  title: Bug Hunter API
+  version: 0.1.0
+  summary: REST API of Bug Hunter, the AI exploratory-testing agent.
+  description: |
+    Design-first contract (Phase 2). The FastAPI implementation (Phase 5) must match it; a contract
+    test will compare the generated schema with this file.
+
+    **Conventions**
+    - Auth: session in the httpOnly cookie `access_token` (ADR 0003).
+    - CSRF: every POST/PUT/PATCH/DELETE (except register/login) must send header `X-CSRF-Token`
+      equal to the `csrf_token` cookie (double-submit).
+    - Errors use RFC 9457 `application/problem+json`.
+    - Another user's resources return **404**, never 403, so their existence is not revealed (FR-3).
+    - Every operation lists the SRS requirements it implements in `x-requirements`.
+
+    **Live events** are not REST: `GET /api/ws/runs/{runId}` upgrades to a WebSocket that sends
+    `RunEvent` messages (docs/architecture/schemas/run-event.schema.json). Clients reconnect with
+    `?after_seq=N`; missed events can also be fetched from `GET /api/runs/{runId}/events`.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8000
+    description: Local Docker Compose
+tags:
+  - name: health
+  - name: auth
+  - name: projects
+  - name: runs
+  - name: bugs
+  - name: reports
+security:
+  - cookieAuth: []
+
+paths:
+  /api/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Liveness check
+      security: []
+      x-requirements: [FR-35]
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /api/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create an account and start a session
+      security: []
+      x-requirements: [FR-1, NFR-8]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "201":
+          description: Account created; session and CSRF cookies set
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SessionCookies" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Log in
+      security: []
+      x-requirements: [FR-2, NFR-9]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Credentials" }
+      responses:
+        "200":
+          description: Logged in; session and CSRF cookies set
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SessionCookies" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Log out and clear the session cookies
+      x-requirements: [FR-2]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      responses:
+        "204": { description: Logged out }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: The logged-in user
+      x-requirements: [FR-2]
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: List my projects
+      x-requirements: [FR-3, FR-4]
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Page of projects, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [projects]
+      operationId: createProject
+      summary: Create a project
+      x-requirements: [FR-4]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectCreate" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/projects/{projectId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get:
+      tags: [projects]
+      operationId: getProject
+      summary: Get a project
+      x-requirements: [FR-3, FR-4]
+      responses:
+        "200":
+          description: The project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [projects]
+      operationId: updateProject
+      summary: Update name, URL or description
+      x-requirements: [FR-4]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectUpdate" }
+      responses:
+        "200":
+          description: Updated. Changing base_url clears consent (it applies to the old site).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [projects]
+      operationId: deleteProject
+      summary: Delete a project with all runs, bugs and screenshots
+      x-requirements: [FR-4]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/projects/{projectId}/consent:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    post:
+      tags: [projects]
+      operationId: confirmConsent
+      summary: Confirm permission to test the project's site
+      x-requirements: [FR-6, NFR-11]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConsentRequest" }
+      responses:
+        "200":
+          description: Consent recorded (user and timestamp)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/projects/{projectId}/credentials:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    put:
+      tags: [projects]
+      operationId: setCredentials
+      summary: Store login credentials for the target site (encrypted at rest)
+      x-requirements: [FR-5, NFR-8]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TargetCredentials" }
+      responses:
+        "204": { description: Stored. The password is never returned. }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [projects]
+      operationId: deleteCredentials
+      summary: Remove stored credentials
+      x-requirements: [FR-5]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/projects/{projectId}/runs:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get:
+      tags: [runs]
+      operationId: listRuns
+      summary: Run history of a project, newest first
+      x-requirements: [FR-30]
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Page of runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunPage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [runs]
+      operationId: startRun
+      summary: Queue a new test run
+      description: Returns immediately with the queued run (FR-8). Refused without consent (FR-6).
+      x-requirements: [FR-7, FR-8, FR-6, NFR-2]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunConfig" }
+      responses:
+        "202":
+          description: Run queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: No testing consent recorded for this project
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/runs/{runId}:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    get:
+      tags: [runs]
+      operationId: getRun
+      summary: Run status, configuration and statistics
+      x-requirements: [FR-10]
+      responses:
+        "200":
+          description: The run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/runs/{runId}/cancel:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    post:
+      tags: [runs]
+      operationId: cancelRun
+      summary: Cancel a queued or running run
+      x-requirements: [FR-9]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      responses:
+        "202":
+          description: Cancellation requested; the agent stops within 10 s
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Run already finished
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
+  /api/runs/{runId}/steps:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    get:
+      tags: [runs]
+      operationId: listSteps
+      summary: Recorded steps of a run, in order
+      x-requirements: [FR-14]
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Page of steps
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StepPage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/runs/{runId}/events:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    get:
+      tags: [runs]
+      operationId: listRunEvents
+      summary: Replay live events after a sequence number (WebSocket reconnect)
+      x-requirements: [FR-27]
+      parameters:
+        - name: after_seq
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Events with seq > after_seq, ascending
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "./schemas/run-event.schema.json" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/runs/{runId}/bugs:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    get:
+      tags: [bugs]
+      operationId: listBugs
+      summary: Bugs of a run, most severe first
+      x-requirements: [FR-28]
+      parameters:
+        - name: severity
+          in: query
+          schema: { type: array, items: { $ref: "#/components/schemas/Severity" } }
+          style: form
+          explode: true
+        - name: category
+          in: query
+          schema: { type: array, items: { $ref: "#/components/schemas/BugCategory" } }
+          style: form
+          explode: true
+        - name: triage
+          in: query
+          schema: { $ref: "#/components/schemas/TriageStatus" }
+      responses:
+        "200":
+          description: Bugs with counts per severity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BugList" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/runs/{runId}/compare:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    get:
+      tags: [runs]
+      operationId: compareRuns
+      summary: Compare this run with an earlier run of the same project
+      x-requirements: [FR-30]
+      parameters:
+        - name: with
+          in: query
+          required: true
+          description: The earlier (baseline) run
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Bugs matched by fingerprint
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunComparison" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/runs/{runId}/report:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    get:
+      tags: [reports]
+      operationId: exportReport
+      summary: Export the run report
+      x-requirements: [FR-31]
+      parameters:
+        - name: format
+          in: query
+          schema: { enum: [html, pdf], default: html }
+      responses:
+        "200":
+          description: Self-contained report file
+          content:
+            text/html:
+              schema: { type: string }
+            application/pdf:
+              schema: { type: string, contentMediaType: application/pdf }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Run has not finished yet
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
+  /api/runs/{runId}/screenshots:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    delete:
+      tags: [runs]
+      operationId: deleteRunScreenshots
+      summary: Delete all screenshots of a run (privacy)
+      x-requirements: [NFR-20]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      responses:
+        "204": { description: Deleted; bugs and steps remain without images }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/bugs/{bugId}:
+    parameters: [{ $ref: "#/components/parameters/BugId" }]
+    get:
+      tags: [bugs]
+      operationId: getBug
+      summary: Bug details with evidence and reproduction steps
+      x-requirements: [FR-24, FR-28]
+      responses:
+        "200":
+          description: The bug
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bug" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [bugs]
+      operationId: triageBug
+      summary: Mark a bug as confirmed or false positive
+      x-requirements: [FR-29]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BugTriage" }
+      responses:
+        "200":
+          description: Updated bug
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bug" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/screenshots/{screenshotId}:
+    parameters:
+      - name: screenshotId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [runs]
+      operationId: getScreenshot
+      summary: Screenshot image (owner only)
+      x-requirements: [FR-11, FR-3]
+      responses:
+        "200":
+          description: PNG image
+          content:
+            image/png:
+              schema: { type: string, contentMediaType: image/png }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: Short-lived JWT in an httpOnly, SameSite=Lax cookie (ADR 0003).
+
+  headers:
+    SessionCookies:
+      description: "`access_token` (httpOnly), `refresh_token` (httpOnly, path=/api/auth), `csrf_token` (readable by JS)."
+      schema: { type: string }
+
+  parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Must equal the `csrf_token` cookie.
+      schema: { type: string, minLength: 16 }
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BugId:
+      name: bugId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  responses:
+    Unauthorized:
+      description: Not logged in or session expired
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: Does not exist or belongs to another user
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: Conflicts with the current state
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ValidationError:
+      description: Request body or parameters are invalid
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooManyRequests:
+      description: Rate limited
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    Health:
+      type: object
+      required: [status, version, environment]
+      properties:
+        status: { const: ok }
+        version: { type: string }
+        environment: { enum: [development, test, production] }
+
+    Problem:
+      description: RFC 9457 problem details
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri-reference, default: about:blank }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          description: Field-level validation errors
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    Credentials:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 10, maxLength: 128, writeOnly: true }
+
+    User:
+      type: object
+      required: [id, email, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        created_at: { type: string, format: date-time }
+
+    ProjectCreate:
+      type: object
+      required: [name, base_url]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        base_url: { type: string, format: uri, pattern: "^https?://", maxLength: 2048 }
+        description: { type: string, maxLength: 1000 }
+
+    ProjectUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        base_url: { type: string, format: uri, pattern: "^https?://", maxLength: 2048 }
+        description: { type: string, maxLength: 1000 }
+
+    Project:
+      type: object
+      required: [id, name, base_url, has_consent, has_credentials, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        base_url: { type: string, format: uri }
+        description: { type: [string, "null"] }
+        has_consent: { type: boolean }
+        consent_confirmed_at: { type: [string, "null"], format: date-time }
+        has_credentials: { type: boolean }
+        credentials_username: { type: [string, "null"], description: Shown so the user knows which account is used; the password never is. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ProjectPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageMeta" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Project" } }
+
+    ConsentRequest:
+      type: object
+      required: [confirmed]
+      additionalProperties: false
+      properties:
+        confirmed:
+          const: true
+          description: The user confirms they own the site or have permission to test it.
+
+    TargetCredentials:
+      type: object
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 200 }
+        password: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+
+    RunConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        max_steps: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        max_duration_s: { type: integer, minimum: 60, maximum: 900, default: 300 }
+        llm_provider: { enum: [gemini, ollama], default: gemini }
+        detectors:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          items: { $ref: "#/components/schemas/BugCategory" }
+          default: [console, network, performance, visual, validation]
+        focus:
+          type: string
+          maxLength: 500
+          description: Optional instruction, e.g. "test the checkout form".
+
+    RunStatus:
+      enum: [queued, running, completed, failed, cancelled, timed_out]
+
+    Run:
+      type: object
+      required: [id, project_id, status, config, created_at, stats]
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/RunStatus" }
+        config: { $ref: "#/components/schemas/RunConfig" }
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+        error: { type: [string, "null"] }
+        stats:
+          type: object
+          required: [steps, bugs, llm_calls]
+          properties:
+            steps: { type: integer, minimum: 0 }
+            bugs: { type: integer, minimum: 0 }
+            llm_calls: { type: integer, minimum: 0 }
+            llm_fallbacks: { type: integer, minimum: 0 }
+            invalid_llm_outputs: { type: integer, minimum: 0 }
+
+    RunPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageMeta" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Run" } }
+
+    Step:
+      type: object
+      required: [index, url, action, outcome, duration_ms]
+      properties:
+        index: { type: integer, minimum: 0 }
+        url: { type: string }
+        page_title: { type: string }
+        action: { $ref: "./schemas/action.schema.json" }
+        outcome: { enum: [success, failed, blocked, skipped] }
+        error: { type: [string, "null"] }
+        duration_ms: { type: integer, minimum: 0 }
+        screenshot_id: { type: [string, "null"], format: uuid }
+
+    StepPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageMeta" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Step" } }
+
+    Severity:
+      enum: [critical, high, medium, low]
+
+    BugCategory:
+      enum: [console, network, performance, visual, validation]
+
+    TriageStatus:
+      enum: [untriaged, confirmed, false_positive]
+
+    Bug:
+      type: object
+      required: [id, run_id, fingerprint, title, category, severity, url, detector, confidence, occurrences, repro_steps, evidence, triage]
+      properties:
+        id: { type: string, format: uuid }
+        run_id: { type: string, format: uuid }
+        fingerprint: { type: string, description: Stable across runs; used for comparison (FR-30). }
+        title: { type: string }
+        description: { type: string }
+        category: { $ref: "#/components/schemas/BugCategory" }
+        severity: { $ref: "#/components/schemas/Severity" }
+        url: { type: string }
+        detector: { type: string }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        occurrences: { type: integer, minimum: 1 }
+        screenshot_id: { type: [string, "null"], format: uuid }
+        repro_steps:
+          type: array
+          items: { type: string }
+          description: Human-readable numbered steps derived from the action history.
+        evidence:
+          type: object
+          description: "Category-specific: console message and source, HTTP method/URL/status, load time, input value, LLM explanation."
+        triage: { $ref: "#/components/schemas/TriageStatus" }
+
+    BugList:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Bug" } }
+        counts:
+          type: object
+          required: [critical, high, medium, low]
+          properties:
+            critical: { type: integer }
+            high: { type: integer }
+            medium: { type: integer }
+            low: { type: integer }
+
+    BugTriage:
+      type: object
+      required: [triage]
+      additionalProperties: false
+      properties:
+        triage: { enum: [confirmed, false_positive, untriaged] }
+
+    RunComparison:
+      type: object
+      required: [base_run_id, head_run_id, new, fixed, persisting]
+      properties:
+        base_run_id: { type: string, format: uuid }
+        head_run_id: { type: string, format: uuid }
+        new: { type: array, items: { $ref: "#/components/schemas/Bug" } }
+        fixed: { type: array, items: { $ref: "#/components/schemas/Bug" } }
+        persisting: { type: array, items: { $ref: "#/components/schemas/Bug" } }
+
+    PageMeta:
+      type: object
+      required: [total, limit, offset]
+      properties:
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }

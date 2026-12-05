@@ -1,0 +1,17 @@
+{
+  "run_id": "3f1c2b8e-6a0d-4c7e-9b1a-2d4e6f8a0b1c",
+  "seq": 2,
+  "ts": "2026-12-05T10:00:04Z",
+  "type": "step.completed",
+  "data": {
+    "index": 0,
+    "url": "http://demo-site:8080/",
+    "action": {
+      "type": "click",
+      "element_id": "e-3fa2c1"
+    },
+    "outcome": "success",
+    "duration_ms": 3870,
+    "screenshot_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+  }
+}

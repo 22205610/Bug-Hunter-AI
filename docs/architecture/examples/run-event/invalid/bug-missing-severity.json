@@ -1,0 +1,12 @@
+{
+  "run_id": "3f1c2b8e-6a0d-4c7e-9b1a-2d4e6f8a0b1c",
+  "seq": 3,
+  "ts": "2026-12-05T10:00:05Z",
+  "type": "bug.found",
+  "data": {
+    "bug_id": "0e1d2c3b-4a59-4687-9a8b-7c6d5e4f3a2b",
+    "title": "x",
+    "category": "console",
+    "occurrences": 1
+  }
+}
