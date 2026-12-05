@@ -11,7 +11,9 @@ install:  ## Create venv, install all packages, frontend deps and git hooks
 	python3.12 -m venv $(VENV)
 	$(BIN)/pip install --upgrade pip pre-commit pyyaml types-PyYAML
 	for p in $(PY_PACKAGES); do $(BIN)/pip install -e "./$$p[dev]"; done
+	$(BIN)/pip install -r scripts/requirements.txt
 	cd frontend && npm install
+	cd scripts && PUPPETEER_SKIP_DOWNLOAD=1 npm install
 	$(BIN)/pre-commit install
 
 lint:  ## ruff + eslint
@@ -27,10 +29,12 @@ test:  ## All test suites with coverage gates
 	for p in $(PY_PACKAGES); do (cd $$p && ../$(BIN)/pytest) || exit 1; done
 	cd frontend && npm run test:coverage
 
-docs:  ## Requirements/backlog/risk consistency checks + script tests
+docs:  ## Docs + design checks, script tests, render all diagrams
 	$(BIN)/python scripts/check_docs.py
-	$(BIN)/mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py
+	$(BIN)/python scripts/check_design.py
+	$(BIN)/mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py
 	cd scripts && ../$(BIN)/pytest -q --no-cov
+	cd scripts && npm run -s diagrams && npm test
 
 check: lint typecheck test docs  ## Everything CI runs (except Docker)
 	$(BIN)/python scripts/check_compose.py

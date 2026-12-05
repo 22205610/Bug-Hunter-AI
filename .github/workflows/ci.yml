@@ -24,21 +24,42 @@ jobs:
       - uses: pre-commit/action@v3.0.1
 
   docs:
-    name: Docs & scripts (traceability checks)
+    name: Docs & design (traceability, OpenAPI, schemas, diagrams)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install pytest pytest-asyncio pyyaml types-PyYAML mypy
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: pip install -r scripts/requirements.txt
       - name: Requirements, backlog and risk consistency
         run: python scripts/check_docs.py
+      - name: OpenAPI, JSON Schemas and data model
+        run: python scripts/check_design.py
       - name: Type-check scripts
-        run: mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py
+        run: mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py
       - name: Script tests
         working-directory: scripts
         run: pytest -q
+      - name: Install diagram renderer (uses the runner's Chrome)
+        working-directory: scripts
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+      - name: Render every Mermaid diagram + renderer tests
+        working-directory: scripts
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: |
+          npm run diagrams
+          npm test
 
   python:
     name: Python (${{ matrix.package }})
