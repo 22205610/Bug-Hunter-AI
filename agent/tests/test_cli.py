@@ -1,0 +1,252 @@
+"""``bughunter scan``: arguments, exit codes, reports on disk, Ctrl-C, settings (FR-36, US-32)."""
+
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from bughunter_agent import cli, providers
+from bughunter_agent.llm.base import LLMRequest, ProviderUnavailableError
+from bughunter_agent.llm.chain import ProviderChain
+from bughunter_agent.llm.fake import ScriptedProvider
+from bughunter_agent.loop import RunConfig, RunResult
+from bughunter_agent.models import BugCategory, BugRecord, RunStatus, Severity
+from tests.helpers import Move, Tour
+
+ENV_KEYS = (
+    "LLM_PROVIDER",
+    "LLM_FALLBACK_PROVIDERS",
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL",
+    "OLLAMA_BASE_URL",
+    "OLLAMA_MODEL",
+)
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests must not see the developer's real LLM settings, and .env loading is undone."""
+    for key in ENV_KEYS:
+        monkeypatch.setenv(key, "x")
+        monkeypatch.delenv(key)
+
+
+def scripted(monkeypatch: pytest.MonkeyPatch, llm: ScriptedProvider) -> list[Any]:
+    """Make the CLI use ``llm``; return the settings it asked for."""
+    seen: list[Any] = []
+
+    def build(settings: providers.LLMSettings, **_: Any) -> tuple[ProviderChain, list[str]]:
+        seen.append(settings)
+        return ProviderChain([llm]), ["gemini skipped: GEMINI_API_KEY is not set"]
+
+    monkeypatch.setattr(providers, "build_chain", build)
+    return seen
+
+
+def run(*argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    code = cli.main(list(argv), stdout=out)
+    return code, out.getvalue()
+
+
+def tour(*moves: Move, then: str = "finish") -> ScriptedProvider:
+    return ScriptedProvider(then=Tour(list(moves), then))
+
+
+# --------------------------------------------------------------------------- arguments
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["scan", "shop.test"], "is not an http(s) URL"),
+        (["scan", "ftp://shop.test"], "is not an http(s) URL"),
+        (["scan", "http://shop.test", "--steps", "0"], "must be at least 1"),
+        (["scan", "http://shop.test", "--minutes", "-1"], "must be greater than 0"),
+        (["scan", "http://shop.test", "--categories", "console,typo"], "choose from"),
+        (["scan", "http://shop.test", "--categories", ","], "at least one category"),
+        (["scan", "http://shop.test", "--deny-list", "("], "invalid regular expression"),
+        (["scan", "http://shop.test", "--report", "r.pdf"], "must end in .json, .md, .html"),
+        (["scan", "http://shop.test", "--provider", "openai"], "invalid choice"),
+        ([], "required: command"),
+    ],
+)
+def test_bad_arguments_exit_with_2(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        cli.main(argv)
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_defaults() -> None:
+    args = cli.parser().parse_args(["scan", "http://shop.test"])
+    assert (args.steps, args.minutes, args.fail_on) == (30, 5.0, "critical")
+    assert args.categories == tuple(BugCategory)
+    assert not args.no_judges
+    assert not args.headed
+
+
+def test_default_out_dir_is_named_after_host_and_time() -> None:
+    when = datetime(2026, 12, 5, 9, 30, 1, tzinfo=UTC)
+    assert cli.default_out_dir("http://127.0.0.1:8080/x", when) == Path(
+        "reports/127.0.0.1-8080-20261205-093001"
+    )
+
+
+def result_with(status: RunStatus, *severities: Severity) -> RunResult:
+    bugs = [
+        BugRecord(
+            fingerprint=str(i),
+            category=BugCategory.NETWORK,
+            severity=s,
+            title="t",
+            description="d",
+            url="http://shop.test",
+            detector="x",
+            confidence=1.0,
+            evidence={},
+            reproduction_steps=[],
+            first_step=1,
+        )
+        for i, s in enumerate(severities)
+    ]
+    return RunResult(status, None, RunConfig(base_url="http://shop.test"), bugs=bugs)
+
+
+@pytest.mark.parametrize(
+    ("status", "severities", "fail_on", "code"),
+    [
+        (RunStatus.COMPLETED, (), "critical", 0),
+        (RunStatus.COMPLETED, (Severity.HIGH,), "critical", 0),
+        (RunStatus.COMPLETED, (Severity.HIGH,), "high", 1),
+        (RunStatus.TIMED_OUT, (Severity.CRITICAL,), "critical", 1),
+        (RunStatus.COMPLETED, (Severity.CRITICAL,), "never", 0),
+        (RunStatus.COMPLETED, (Severity.LOW,), "low", 1),
+        (RunStatus.FAILED, (Severity.CRITICAL,), "critical", 3),
+        (RunStatus.CANCELLED, (), "critical", 130),
+    ],
+)
+def test_exit_codes(
+    status: RunStatus, severities: tuple[Severity, ...], fail_on: str, code: int
+) -> None:
+    assert cli.exit_code(result_with(status, *severities), fail_on) == code
+
+
+# --------------------------------------------------------------------------- scans
+
+
+def test_scan_of_the_buggy_shop_writes_reports_and_fails_on_critical(
+    shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted(monkeypatch, tour(("go", "/products/4")))
+    out = tmp_path / "run"
+    extra = tmp_path / "ci" / "summary.md"
+    code, text = run(
+        "scan", shop, "--no-judges", "--out", str(out), "--report", str(extra),
+        "--env-file", str(tmp_path / "none.env"),
+    )  # fmt: skip
+    assert code == cli.EXIT_BUGS  # NET-2 is critical
+    assert "note: gemini skipped: GEMINI_API_KEY is not set" in text
+    assert f"Scanning {shop} with scripted (up to 30 steps, 5 min)" in text
+    assert "step  1 success" in text
+    assert "BUG [critical/network] Page returns HTTP 500: GET /products/4" in text
+    assert "Run completed: the agent finished" in text
+    assert f"Reports: {out / 'report.html'}" in text
+    data = json.loads((out / "report.json").read_text())
+    assert data["run"]["status"] == "completed"
+    assert data["run"]["llm"] == "scripted"
+    assert data["run"]["config"]["judges"] is False
+    assert data["summary"]["by_severity"]["critical"] == 1
+    assert all((out / b["screenshot"]).is_file() for b in data["bugs"] if b["screenshot"])
+    assert extra.read_text() == (out / "report.md").read_text()
+
+
+def test_scan_of_the_clean_shop_passes_quietly(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted(monkeypatch, tour(("click", "Deals")))
+    code, text = run(
+        "scan", clean_shop, "-q", "--no-judges", "--steps", "5", "--minutes", "1",
+        "--categories", "console,network", "--fail-on", "low", "--out", str(tmp_path),
+    )  # fmt: skip
+    assert code == cli.EXIT_OK
+    assert "step  1" not in text  # quiet: no per-step log, only the summary
+    assert "0 bug(s) in 2 steps" in text
+    data = json.loads((tmp_path / "report.json").read_text())
+    assert data["run"]["config"]["detectors"] == ["console", "network"]
+    assert data["run"]["config"]["max_steps"] == 5
+    assert data["run"]["config"]["max_duration_s"] == 60
+
+
+def test_scan_reports_a_failed_run_with_3(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted(monkeypatch, ScriptedProvider(then=ProviderUnavailableError("down")))
+    code, text = run("scan", clean_shop, "-q", "--no-judges", "--out", str(tmp_path))
+    assert code == cli.EXIT_FAILED
+    assert "Run failed: no LLM available" in text
+    assert (tmp_path / "report.html").is_file()  # partial results are still written
+
+
+def test_ctrl_c_stops_after_the_current_step(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    moves = Tour([("click", "Deals")], then="scroll")
+
+    def interrupt_then_move(request: LLMRequest) -> str:
+        os.kill(os.getpid(), signal.SIGINT)  # as if the user pressed Ctrl-C now
+        return moves(request)
+
+    scripted(monkeypatch, ScriptedProvider(then=interrupt_then_move))
+    code, text = run("scan", clean_shop, "--no-judges", "--out", str(tmp_path))
+    assert code == cli.EXIT_CANCELLED
+    assert "Stopping after the current step" in text
+    assert "Run cancelled: cancelled by the user" in text
+    assert "0 bug(s) in 2 steps" in text  # the step in progress was finished and kept
+    assert (tmp_path / "report.json").is_file()
+
+
+def test_settings_come_from_env_file_and_flags(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env_file = tmp_path / "test.env"
+    env_file.write_text("LLM_PROVIDER=ollama\nOLLAMA_MODEL=llava:7b\nGEMINI_MODEL=g-1\n")
+    seen = scripted(monkeypatch, tour())
+    run(
+        "scan", clean_shop, "-q", "--no-judges", "--env-file", str(env_file),
+        "--provider", "gemini", "--fallback", "none", "--out", str(tmp_path / "r"),
+    )  # fmt: skip
+    settings = seen[0]
+    assert settings.order == ["gemini"]  # flags beat the file
+    assert settings.ollama_model == "llava:7b"
+    assert settings.gemini_model == "g-1"
+
+
+def test_unusable_settings_exit_with_2(clean_shop: str, tmp_path: Path) -> None:
+    code, text = run(
+        "scan", clean_shop, "--provider", "gemini", "--fallback", "none",
+        "--env-file", str(tmp_path / "none.env"),
+    )  # fmt: skip
+    assert code == cli.EXIT_USAGE
+    assert "error: no usable LLM provider: gemini skipped: GEMINI_API_KEY is not set" in text
+
+
+def test_python_dash_m_entry_point() -> None:
+    done = subprocess.run(
+        [sys.executable, "-m", "bughunter_agent", "scan", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0
+    assert "usage: bughunter scan" in done.stdout
+    assert "--fail-on" in done.stdout

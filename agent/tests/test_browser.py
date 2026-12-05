@@ -20,6 +20,7 @@ from bughunter_agent.models import (
     TypeAction,
     Viewport,
 )
+from tests.helpers import eventually
 
 R = "test"  # reasoning text for actions
 
@@ -240,7 +241,7 @@ async def test_evidence_collects_errors_responses_and_dialogs(
     await page.goto(shop + "/products/3")  # NET-3: reviews API fails with 500
     await page.wait_for_load_state("networkidle")
     await page.evaluate("setTimeout(() => alert('hello'), 0)")
-    await page.wait_for_timeout(200)
+    await eventually(lambda: "alert: hello" in session.evidence.dialogs)
     await page.evaluate("console.error('boom from test')")
     await page.goto(shop + "/")  # CON-1: uncaught TypeError
     evidence = session.finish_step()
@@ -345,7 +346,12 @@ async def test_guard_layer_2_blocks_payment_hosts_and_new_tabs(
     )
     await page.set_content(f"<a href='{shop}/products' target='_blank'>Open</a>")
     await page.click("text=Open")
-    await page.wait_for_timeout(500)
+    await eventually(  # the pop-up opens and is closed asynchronously
+        lambda: (
+            any(b.startswith("new tab:") for b in session.evidence.blocked)
+            and len(page.context.pages) == 1
+        )
+    )
     evidence = session.finish_step()
     assert blocked == "blocked"
     assert "https://api.stripe.com/v1/charges" in evidence.blocked
@@ -364,10 +370,22 @@ async def test_recover_replaces_a_closed_page(
     assert clean_session.page.url.rstrip("/") == clean_shop
     clean_session.start_step()
     await clean_session.page.evaluate("console.error('after recovery')")
-    await clean_session.page.wait_for_timeout(100)
+    await eventually(lambda: bool(clean_session.evidence.console))
     assert [c.text for c in clean_session.finish_step().console] == ["after recovery"]
 
 
 async def test_recover_needs_a_started_session(clean_shop: str) -> None:
     with pytest.raises(RuntimeError, match="not started"):
         await BrowserSession(BrowserConfig(base_url=clean_shop)).recover()
+
+
+async def test_guard_layer_2_blocks_script_redirects(
+    session: BrowserSession, shop: str, other_origin: str
+) -> None:
+    page = session.page
+    await page.goto(shop + "/about")
+    session.start_step()
+    await page.evaluate(f"location.href = '{other_origin}/products'")
+    await eventually(lambda: bool(session.evidence.blocked))
+    assert page.url == shop + "/about"
+    assert session.finish_step().blocked == [other_origin + "/products"]

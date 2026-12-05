@@ -23,7 +23,7 @@ dev = [
 ]
 
 [project.scripts]
-bughunter-agent = "bughunter_agent.cli:main"
+bughunter = "bughunter_agent.cli:main"
 
 [build-system]
 requires = ["setuptools>=75"]

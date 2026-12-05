@@ -11,6 +11,7 @@ import logging
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from urllib.parse import urldefrag
 
 from playwright.async_api import Error as PlaywrightError
@@ -92,6 +93,8 @@ class RunResult:
     steps: list[StepRecord] = field(default_factory=list)
     bugs: list[BugRecord] = field(default_factory=list)
     stats: RunStats = field(default_factory=RunStats)
+    started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    llm: str = ""
 
 
 class AgentLoop:
@@ -106,6 +109,7 @@ class AgentLoop:
         judge_llm: LLMProvider | None = None,
     ) -> None:
         self.config = config
+        self.llm_name = getattr(llm, "name", type(llm).__name__)
         self.sink: EventSink = sink or MemorySink()
         self.cancel: CancelToken = cancel or NeverCancel()
         self.guard = Guard(config.base_url, config.deny_list_regex)
@@ -140,6 +144,7 @@ class AgentLoop:
     # ------------------------------------------------------------------ public
 
     async def run(self) -> RunResult:
+        started_at = datetime.now(UTC)
         self._start = time.monotonic()
         await self.sink.run_status(RunStatus.RUNNING)
         status, message = RunStatus.FAILED, "unknown error"
@@ -164,6 +169,8 @@ class AgentLoop:
             steps=list(self.history),
             bugs=sorted(self.tracker.bugs.values(), key=lambda b: (-b.severity.rank, b.first_step)),
             stats=self.stats,
+            started_at=started_at,
+            llm=self.llm_name,
         )
 
     # ------------------------------------------------------------------ loop

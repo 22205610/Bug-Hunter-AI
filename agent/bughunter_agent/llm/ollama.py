@@ -32,6 +32,7 @@ class OllamaProvider:
         self._timeout = timeout_s
         self._keep_alive = keep_alive
         self._client = client or httpx.AsyncClient()
+        self._owns_client = client is None
 
     def build_body(self, request: LLMRequest) -> dict[str, Any]:
         messages: list[dict[str, Any]] = [{"role": "system", "content": request.system}]
@@ -78,3 +79,8 @@ class OllamaProvider:
             input_tokens=data.get("prompt_eval_count"),
             output_tokens=data.get("eval_count"),
         )
+
+    async def aclose(self) -> None:
+        """Close the HTTP client if this provider created it."""
+        if self._owns_client:
+            await self._client.aclose()

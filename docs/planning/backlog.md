@@ -35,20 +35,20 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-30 | Start everything with one command | Story | Must | 3 | S0 | Done | FR-34, FR-35, NFR-17 |
 | T-1 | Phase 1: SRS, user stories, backlog, risk register | Task | Must | 5 | S1 | Done | — |
 | T-2 | Phase 2: C4 diagrams, ERD, OpenAPI, agent design, sequence diagram | Task | Must | 5 | S1 | Done | NFR-12 |
-| US-28 | A buggy demo site | Story | Must | 8 | S1 | In review | FR-32 |
-| US-10 | Observe the page like a tester | Story | Must | 5 | S1 | To do | FR-11 |
-| US-17 | Detect JavaScript errors | Story | Must | 2 | S1 | To do | FR-19 |
-| US-19 | Detect slow pages | Story | Must | 2 | S1 | To do | FR-21 |
-| US-11 | Decide the next action with an LLM | Story | Must | 8 | S2 | To do | FR-12, FR-18, NFR-12 |
-| US-12 | Recover from invalid LLM output | Story | Must | 3 | S2 | To do | FR-13, NFR-5 |
-| US-13 | Execute and record each step | Story | Must | 5 | S2 | To do | FR-14 |
-| US-18 | Detect HTTP errors and broken links | Story | Must | 3 | S2 | To do | FR-20 |
-| US-14 | Test forms with edge-case inputs | Story | Must | 5 | S3 | To do | FR-15 |
-| US-15 | Keep the agent safe | Story | Must | 5 | S3 | To do | FR-16, NFR-11 |
-| US-16 | Survive LLM rate limits | Story | Must | 5 | S3 | To do | FR-17, FR-18, NFR-5 |
-| US-21 | Detect input-validation and logic problems | Story | Must | 5 | S3 | To do | FR-23 |
-| US-22 | Get clear, deduplicated bug reports | Story | Must | 5 | S3 | To do | FR-24, FR-25, FR-26 |
-| US-20 | Detect visual and layout problems | Story | Should | 5 | S3 | To do | FR-22, NFR-18 |
+| US-28 | A buggy demo site | Story | Must | 8 | S1 | Done | FR-32 |
+| US-10 | Observe the page like a tester | Story | Must | 5 | S1 | In review | FR-11 |
+| US-17 | Detect JavaScript errors | Story | Must | 2 | S1 | In review | FR-19 |
+| US-19 | Detect slow pages | Story | Must | 2 | S1 | In review | FR-21 |
+| US-11 | Decide the next action with an LLM | Story | Must | 8 | S2 | In review | FR-12, FR-18, NFR-12 |
+| US-12 | Recover from invalid LLM output | Story | Must | 3 | S2 | In review | FR-13, NFR-5 |
+| US-13 | Execute and record each step | Story | Must | 5 | S2 | In review | FR-14 |
+| US-18 | Detect HTTP errors and broken links | Story | Must | 3 | S2 | In review | FR-20 |
+| US-14 | Test forms with edge-case inputs | Story | Must | 5 | S3 | In review | FR-15 |
+| US-15 | Keep the agent safe | Story | Must | 5 | S3 | In review | FR-16, NFR-11 |
+| US-16 | Survive LLM rate limits | Story | Must | 5 | S3 | In review | FR-17, FR-18, NFR-5 |
+| US-21 | Detect input-validation and logic problems | Story | Must | 5 | S3 | In review | FR-23 |
+| US-22 | Get clear, deduplicated bug reports | Story | Must | 5 | S3 | In review | FR-24, FR-25, FR-26 |
+| US-20 | Detect visual and layout problems | Story | Should | 5 | S3 | In review | FR-22, NFR-18 |
 | US-1 | Register an account | Story | Must | 2 | S4 | To do | FR-1, NFR-8 |
 | US-2 | Log in and out securely | Story | Must | 3 | S4 | To do | FR-2, NFR-9 |
 | US-3 | Keep my data isolated | Story | Must | 2 | S4 | To do | FR-3 |
@@ -69,7 +69,7 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-29 | Measure the agent's quality | Story | Must | 8 | S6 | To do | FR-33, NFR-1, NFR-7, NFR-19 |
 | T-4 | Phase 10: README, user and developer guides, API docs | Task | Must | 5 | S6 | To do | NFR-17 |
 | US-31 | Present with confidence (demo script, backup video, Q&A brief) | Story | Must | 3 | S6 | To do | NFR-15 |
-| US-32 | Scan from the command line | Story | Could | 3 | — | To do | FR-36 |
+| US-32 | Scan from the command line | Story | Could | 3 | — | In review | FR-36 |
 | US-33 | Scan on every pull request | Story | Could | 3 | — | To do | FR-37 |
 | US-34 | Watch a recording of each bug | Story | Could | 5 | — | To do | FR-38 |
 

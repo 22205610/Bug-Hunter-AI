@@ -80,6 +80,13 @@ class ProviderChain:
             return retry_after if retry_after <= self.max_delay else None
         return self._jitter() * min(self.max_delay, self.base_delay * 2.0 ** (attempt - 1))
 
+    async def aclose(self) -> None:
+        """Close every provider that holds resources (HTTP clients)."""
+        for provider in self.providers:
+            close = getattr(provider, "aclose", None)
+            if close is not None:
+                await close()
+
     async def complete(self, request: LLMRequest) -> LLMResponse:
         self.stats.calls += 1
         failures: dict[str, str] = {}

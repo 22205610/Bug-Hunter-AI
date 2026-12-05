@@ -3,7 +3,7 @@
 > Enter a URL. An AI agent opens a real browser, explores the site like a human QA tester, and
 > reports the bugs it finds, with screenshots, reproduction steps and severity.
 
-**Status:** Phases 0–2 ✅ · Phase 3 (demo shop with 20 planted bugs) in review. See the [roadmap](#roadmap) and [docs](docs/README.md).
+**Status:** Phases 0–3 ✅ · Phase 4 (agent core and `bughunter scan` CLI) in progress. See the [roadmap](#roadmap) and [docs](docs/README.md).
 
 ## How it works
 
@@ -45,6 +45,26 @@ ollama pull gemma3:4b                               # ~3.3 GB, vision-capable
 
 Containers reach it at `http://host.docker.internal:11434`. See
 [ADR 0002](docs/adr/0002-ollama-local-llm-fallback.md).
+
+## Scan from the command line
+
+After `make install` (see below), the agent runs without the rest of the system:
+
+```bash
+.venv/bin/bughunter scan http://localhost:8080 --steps 30 --minutes 5
+.venv/bin/bughunter scan https://example.test --focus "the checkout flow" --report report.html
+```
+
+LLM settings come from the environment and `.env` (`LLM_PROVIDER`, `LLM_FALLBACK_PROVIDERS`,
+`GEMINI_API_KEY`, `GEMINI_MODEL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`); `--provider` and
+`--fallback` override them. Gemini without a key is skipped, so a fresh checkout uses Ollama.
+
+Each run writes `report.html` (self-contained), `report.md`, `report.json` and one screenshot
+per bug into `reports/<host>-<time>/` (or `--out DIR`). Ctrl-C stops after the current step
+and still writes the reports. Exit codes, for use in CI: `0` no bug at or above `--fail-on`
+(default `critical`), `1` such a bug was found, `2` bad arguments or settings, `3` the run
+failed, `130` cancelled. Only scan sites you own or may test (see
+[Responsible use](#responsible-use)).
 
 ## Local development (without Docker)
 
@@ -103,7 +123,7 @@ may use submitted data (screenshots and page content) to improve their models.
 - [x] Phase 0: Project setup
 - [x] Phase 1: Requirements (SRS, user stories, backlog, risks)
 - [x] Phase 2: Architecture and design
-- [ ] Phase 3: Demo site with planted bugs
+- [x] Phase 3: Demo site with planted bugs
 - [ ] Phase 4: Agent core
 - [ ] Phase 5: Backend API and worker
 - [ ] Phase 6: Frontend dashboard

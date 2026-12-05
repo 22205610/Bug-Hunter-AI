@@ -35,6 +35,7 @@ class GeminiProvider:
         self._url = f"{base_url.rstrip('/')}/models/{model}:generateContent"
         self._timeout = timeout_s
         self._client = client or httpx.AsyncClient()
+        self._owns_client = client is None
 
     def build_body(self, request: LLMRequest) -> dict[str, Any]:
         contents = []
@@ -86,3 +87,8 @@ class GeminiProvider:
             input_tokens=usage.get("promptTokenCount"),
             output_tokens=usage.get("candidatesTokenCount"),
         )
+
+    async def aclose(self) -> None:
+        """Close the HTTP client if this provider created it."""
+        if self._owns_client:
+            await self._client.aclose()

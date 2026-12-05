@@ -7,7 +7,6 @@ errors, cancel, step and time limits, blocked actions and a browser that will no
 import json
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import urljoin
 
 import pytest
 from playwright.async_api import Error as PlaywrightError
@@ -21,50 +20,9 @@ from bughunter_agent.llm.fake import ScriptedProvider
 from bughunter_agent.loop import AgentLoop, RunConfig, RunResult
 from bughunter_agent.models import BugCategory, Finding, RunStatus, Severity, StepOutcome
 from bughunter_agent.sinks import CancelAfterSteps, EventCancel, MemorySink
+from tests.helpers import Move, Tour
 
-Move = tuple[Any, ...]
 NO_FINDINGS = json.dumps({"findings": []})
-
-
-class Tour:
-    """A scripted 'LLM' that follows moves, finding element IDs by label in the step prompt.
-
-    Moves: ("click", label), ("type", label, text, submit), ("go", path), ("scroll",),
-    ("back",), ("finish",). After the last move it scrolls (``then="scroll"``) or finishes."""
-
-    def __init__(self, moves: list[Move], then: str = "finish") -> None:
-        self.moves = list(moves)
-        self.then = then
-
-    def __call__(self, request: LLMRequest) -> str:
-        prompt = request.messages[-1].text
-        move = self.moves.pop(0) if self.moves else (self.then,)
-        kind, *args = move
-        action: dict[str, Any] = {"type": kind, "reasoning": f"Tour step: {move}."}
-        if kind == "click":
-            action["element_id"] = element_id(prompt, args[0])
-        elif kind == "type":
-            action |= {"element_id": element_id(prompt, args[0]), "text": args[1]}
-            action["submit"] = args[2]
-        elif kind == "go":
-            action = {"type": "navigate", "url": urljoin(current_url(prompt), args[0])}
-            action["reasoning"] = "Tour step."
-        elif kind == "scroll":
-            action["direction"] = "down"
-        return json.dumps(action)
-
-
-def current_url(prompt: str) -> str:
-    return next(line for line in prompt.splitlines() if line.startswith("Current page: "))[14:]
-
-
-def element_id(prompt: str, label: str) -> str:
-    rows = [line.split(" | ") for line in prompt.splitlines() if line.startswith("e-")]
-    for match in (lambda text: text == label, lambda text: label in text):
-        for row in rows:
-            if len(row) > 2 and match(row[2]):
-                return row[0]
-    raise AssertionError(f"no element labelled {label!r} in:\n{prompt}")
 
 
 def agent(
