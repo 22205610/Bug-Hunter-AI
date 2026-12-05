@@ -15,6 +15,13 @@ updates:
     schedule: { interval: weekly }
     groups:
       frontend-deps: { patterns: ["*"] }
+    ignore:
+      # typescript-eslint (used by eslint-config-next) does not support TypeScript 7 yet.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Node type definitions must match the Node 24 runtime.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
