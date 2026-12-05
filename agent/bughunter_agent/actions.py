@@ -8,6 +8,7 @@ specific message that the repair prompt sends back to the LLM.
 import json
 import re
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import urljoin, urlparse
 
 from jsonschema import Draft202012Validator
@@ -43,6 +44,27 @@ class ParseResult:
     @property
     def ok(self) -> bool:
         return self.action is not None
+
+
+def decoding_schema() -> dict[str, Any]:
+    """A flat superset of the action schema for constrained decoding (Ollama ``format``).
+
+    Small models given the strict ``oneOf`` schema as a decoding grammar produce broken output
+    (measured with gemma3:4b). This flat schema - every field of every variant, only ``type`` and
+    ``reasoning`` required - decodes reliably; the strict schema is still enforced afterwards.
+    Property order matters for the grammar: the model writes its reasoning first, then the
+    action type, then the fields that type needs.
+    """
+    strict = schemas.load("action")
+    top = strict["properties"]
+    properties: dict[str, Any] = {"reasoning": top["reasoning"], "type": top["type"]}
+    for branch in strict["oneOf"]:
+        for name, spec in branch["properties"].items():
+            if name in properties or name in top or spec is True:
+                continue
+            properties[name] = {"type": "string"} if "$ref" in spec else spec
+    properties["test_intent"] = top["test_intent"]
+    return {"type": "object", "properties": properties, "required": ["reasoning", "type"]}
 
 
 def extract_json(text: str) -> str:

@@ -33,7 +33,7 @@ build-backend = "setuptools.build_meta"
 include = ["bughunter_agent*"]
 
 [tool.setuptools.package-data]
-"*" = ["*.json", "*.txt", "*.js"]
+"*" = ["*.json", "*.txt", "*.js", "v*/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

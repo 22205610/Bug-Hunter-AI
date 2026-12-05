@@ -1,0 +1,10 @@
+A tester submitted a form on $url.
+Inputs typed before submitting:
+$inputs
+After submitting, the browser is at $url_after (HTTP status $status).
+Visible messages: $messages
+Page text after submitting (shortened):
+$page_text
+
+Question: did the application accept clearly invalid input without showing an error message? Examples of clearly invalid input: an email without @, a negative quantity, a password confirmation that differs, an impossible date. Accepting normal, valid input is NOT a bug, and a page that shows an error message for invalid input is correct behaviour.
+Reply with exactly one JSON object: {"findings": [{"title": "short title naming the field", "description": "which input was accepted and why it is invalid", "severity": "high|medium|low", "confidence": 0.0 to 1.0}]}. Use {"findings": []} if nothing invalid was accepted.

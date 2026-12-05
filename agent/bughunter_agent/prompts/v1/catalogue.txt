@@ -1,0 +1,10 @@
+- Number, age, quantity, price: -1, 0, 1, 999999999, 1.5, 1e309, abc
+- Text, name: empty, a single space, a very long text (5000 x "A"), Ünïcødé 名前 🐞, <script>alert(1)</script>, ' OR '1'='1
+- Email: user@example.com, not-an-email, a@b, @example.com
+- Date: 2024-02-30, 1900-01-01, 9999-12-31, 31/31/2031
+- Password: empty, a, 200 characters, only spaces; and a confirmation that does not match
+- Phone: abc, +, 40 digits
+- URL: javascript:alert(1), http://, not a url
+- Select and checkbox: each option; submit without choosing
+- Any required field: leave it empty and submit
+- Search boxes: normal words, quotes such as it's, special characters

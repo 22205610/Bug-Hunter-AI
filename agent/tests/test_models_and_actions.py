@@ -18,8 +18,8 @@ from bughunter_agent.models import (
     TypeAction,
     Viewport,
 )
+from tests.helpers import DOCS, examples
 
-DOCS = Path(__file__).resolve().parents[2] / "docs" / "architecture"
 BASE = "http://shop.test"
 
 
@@ -27,10 +27,6 @@ BASE = "http://shop.test"
 def test_packaged_schema_is_identical_to_design(name: str) -> None:
     design = json.loads((DOCS / "schemas" / f"{name}.schema.json").read_text())
     assert schemas.load(name) == design
-
-
-def examples(kind: str, validity: str) -> list[Path]:
-    return sorted((DOCS / "examples" / kind / validity).glob("*.json"))
 
 
 @pytest.mark.parametrize("path", examples("action", "valid"), ids=lambda p: p.stem)
