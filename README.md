@@ -1,0 +1,99 @@
+# 🐞 Bug Hunter — AI Exploratory Testing Agent
+
+> Enter a URL. An AI agent opens a real browser, explores the site like a human QA tester, and
+> reports the bugs it finds, with screenshots, reproduction steps and severity.
+
+**Status:** Phase 0 (project setup) ✅. See the [roadmap](#roadmap).
+
+## How it works
+
+```
+Observe (screenshot + interactive elements) → Think (LLM picks next action)
+      → Act (Playwright executes) → Check (bug detectors) → repeat → Report
+```
+
+Detected bug classes: JavaScript console errors, HTTP 4xx/5xx and broken links, slow pages,
+visual/layout problems (vision LLM), and input-validation and logic issues.
+
+## Quick start
+
+Requirements: Docker with Docker Compose v2.
+
+```bash
+git clone <repo-url> bug-hunter && cd bug-hunter
+cp .env.example .env      # optional; development defaults work without it
+docker compose up --build
+```
+
+| Service  | URL                                  |
+|----------|--------------------------------------|
+| Frontend | http://localhost:3000                |
+| API      | http://localhost:8000/api/health     |
+| API docs | http://localhost:8000/docs           |
+
+## Local development (without Docker)
+
+Requirements: Python 3.12+, Node.js 24.15+.
+
+```bash
+make install     # venv, all Python packages (editable), npm deps, git hooks
+make check       # lint + type-check + all tests with coverage gates (same as CI)
+```
+
+Run the services individually:
+
+```bash
+cd backend && ../.venv/bin/uvicorn bughunter_api.main:app --reload   # :8000
+cd frontend && npm run dev                                          # :3000
+.venv/bin/arq bughunter_worker.main.WorkerSettings                  # needs Redis
+```
+
+## Repository layout
+
+```
+backend/    FastAPI app (API routes, DB models, services)       → package bughunter_api
+agent/      AI agent loop, bug detectors, LLM providers         → package bughunter_agent
+worker/     ARQ background job runner                           → package bughunter_worker
+frontend/   Next.js dashboard (App Router, TypeScript, Tailwind)
+cli/        Command-line tool (stretch goal)
+demo-site/  Intentionally buggy website used as the test target
+docs/       SRS, architecture, test plan, evaluation report, guides
+scripts/    Dev utilities
+```
+
+## Tech stack
+
+FastAPI · Pydantic v2 · Playwright · Google Gemini (pluggable LLM providers) · Redis + ARQ ·
+WebSockets · PostgreSQL + SQLAlchemy 2.0 + Alembic · Next.js + Tailwind · Docker Compose ·
+GitHub Actions · pytest · Vitest
+
+## Quality gates
+
+Every push and PR runs, per package: **ruff** (lint and format), **mypy --strict**, **pytest** with
+≥ 70% coverage, **eslint**, **tsc**, **Vitest** with ≥ 70% coverage, a production build, and a
+Docker Compose smoke test that boots the whole stack and probes it.
+Pre-commit hooks run ruff, actionlint, private-key detection and file hygiene checks.
+
+## Responsible use
+
+Only scan sites you own or have written permission to test. Runs are limited by max steps and
+max duration, stay on the target domain, and never submit payments. Free-tier LLM providers
+may use submitted data (screenshots and page content) to improve their models.
+
+## Roadmap
+
+- [x] Phase 0: Project setup
+- [ ] Phase 1: Requirements (SRS, user stories, backlog, risks)
+- [ ] Phase 2: Architecture and design
+- [ ] Phase 3: Demo site with planted bugs
+- [ ] Phase 4: Agent core
+- [ ] Phase 5: Backend API and worker
+- [ ] Phase 6: Frontend dashboard
+- [ ] Phase 7: QA of our own system
+- [ ] Phase 8: AI evaluation
+- [ ] Phase 9: Stretch goals
+- [ ] Phase 10: Documentation and delivery
+
+## License
+
+[MIT](LICENSE)
