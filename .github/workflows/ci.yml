@@ -134,6 +134,8 @@ jobs:
           curl -fsS http://localhost:8080/healthz
           curl -fsS http://localhost:8080/ | grep -q "Pebble &amp; Pine"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/products/4)" = 500  # NET-2 is on
+      - name: Demo shop in its container (pages, static files, bugs on, real delays)
+        run: docker compose exec -T demo-site python -m bughunter_demo.smoke
       - name: Chromium works inside the worker image
         run: docker compose exec -T worker python -c "import asyncio; from bughunter_worker.tasks import browser_check; print(asyncio.run(browser_check({})))"
       - name: Show logs on failure
