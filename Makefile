@@ -1,4 +1,4 @@
-.PHONY: help install lint typecheck test check up down logs
+.PHONY: help install lint typecheck test docs check up down logs
 
 PY_PACKAGES := backend agent worker
 VENV := .venv
@@ -9,7 +9,7 @@ help:  ## Show available targets
 
 install:  ## Create venv, install all packages, frontend deps and git hooks
 	python3.12 -m venv $(VENV)
-	$(BIN)/pip install --upgrade pip pre-commit pyyaml
+	$(BIN)/pip install --upgrade pip pre-commit pyyaml types-PyYAML
 	for p in $(PY_PACKAGES); do $(BIN)/pip install -e "./$$p[dev]"; done
 	cd frontend && npm install
 	$(BIN)/pre-commit install
@@ -27,7 +27,12 @@ test:  ## All test suites with coverage gates
 	for p in $(PY_PACKAGES); do (cd $$p && ../$(BIN)/pytest) || exit 1; done
 	cd frontend && npm run test:coverage
 
-check: lint typecheck test  ## Everything CI runs (except Docker)
+docs:  ## Requirements/backlog/risk consistency checks + script tests
+	$(BIN)/python scripts/check_docs.py
+	$(BIN)/mypy --strict scripts/check_docs.py scripts/check_compose.py
+	cd scripts && ../$(BIN)/pytest -q --no-cov
+
+check: lint typecheck test docs  ## Everything CI runs (except Docker)
 	$(BIN)/python scripts/check_compose.py
 
 up:  ## Start the full stack

@@ -23,6 +23,23 @@ jobs:
           python-version: "3.12"
       - uses: pre-commit/action@v3.0.1
 
+  docs:
+    name: Docs & scripts (traceability checks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pytest pytest-asyncio pyyaml types-PyYAML mypy
+      - name: Requirements, backlog and risk consistency
+        run: python scripts/check_docs.py
+      - name: Type-check scripts
+        run: mypy --strict scripts/check_docs.py scripts/check_compose.py
+      - name: Script tests
+        working-directory: scripts
+        run: pytest -q
+
   python:
     name: Python (${{ matrix.package }})
     runs-on: ubuntu-latest
