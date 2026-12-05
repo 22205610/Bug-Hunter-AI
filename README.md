@@ -3,7 +3,7 @@
 > Enter a URL. An AI agent opens a real browser, explores the site like a human QA tester, and
 > reports the bugs it finds, with screenshots, reproduction steps and severity.
 
-**Status:** Phase 0 ✅ · Phase 1 (requirements and planning) in review. See the [roadmap](#roadmap) and [docs](docs/README.md).
+**Status:** Phase 0 ✅ · Phase 1 ✅ · Phase 2 (architecture and design) in review. See the [roadmap](#roadmap) and [docs](docs/README.md).
 
 ## How it works
 
@@ -100,7 +100,7 @@ may use submitted data (screenshots and page content) to improve their models.
 ## Roadmap
 
 - [x] Phase 0: Project setup
-- [ ] Phase 1: Requirements (SRS, user stories, backlog, risks)
+- [x] Phase 1: Requirements (SRS, user stories, backlog, risks)
 - [ ] Phase 2: Architecture and design
 - [ ] Phase 3: Demo site with planted bugs
 - [ ] Phase 4: Agent core
