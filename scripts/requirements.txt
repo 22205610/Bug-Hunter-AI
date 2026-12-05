@@ -1,0 +1,9 @@
+# Documentation and design tooling (CI job "Docs & design", `make docs`).
+jsonschema[format-nongpl]==4.26.0
+openapi-spec-validator==0.9.0
+PyYAML==6.0.4
+pytest==9.2.0
+pytest-asyncio==1.5.0
+mypy==2.4.1
+types-jsonschema==4.26.0.20261006
+types-PyYAML==6.0.12.20261122

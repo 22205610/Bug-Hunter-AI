@@ -1,0 +1,13 @@
+{
+  "name": "bughunter-doc-tools",
+  "private": true,
+  "description": "Documentation tooling: renders every Mermaid diagram to catch syntax errors.",
+  "type": "module",
+  "scripts": {
+    "diagrams": "node render-diagrams.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@mermaid-js/mermaid-cli": "^11"
+  }
+}

@@ -266,14 +266,36 @@ def check_risks(text: str, errors: list[str]) -> None:
 # --------------------------------------------------------------------------- links
 
 
+def github_anchor(heading: str) -> str:
+    """Anchor GitHub generates for a Markdown heading."""
+    text = re.sub(r"[`*_\[\]]|\(([^)]*)\)", "", heading.strip()).lower()
+    text = re.sub(r"[^\w\- ]", "", text)
+    return text.replace(" ", "-")
+
+
+def heading_anchors(path: Path) -> set[str]:
+    anchors: set[str] = set()
+    in_fence = False
+    for line in path.read_text().splitlines():
+        if line.startswith("```"):
+            in_fence = not in_fence
+        elif not in_fence and (m := re.match(r"#{1,6} (.+)", line)):
+            anchors.add(github_anchor(m.group(1)))
+    return anchors
+
+
 def check_links(files: list[Path], errors: list[str]) -> None:
+    """Relative links must point to existing files, and #anchors to existing headings."""
     for f in files:
         for target in re.findall(r"\]\(([^)\s]+)\)", f.read_text()):
-            if re.match(r"[a-z]+:", target) or target.startswith("#"):
+            if re.match(r"[a-z]+:", target):
                 continue
-            path = (f.parent / target.split("#")[0]).resolve()
+            file_part, _, anchor = target.partition("#")
+            path = (f.parent / file_part).resolve() if file_part else f
             if not path.exists():
                 errors.append(f"{f.relative_to(ROOT)}: broken link -> {target}")
+            elif anchor and path.suffix == ".md" and anchor not in heading_anchors(path):
+                errors.append(f"{f.relative_to(ROOT)}: missing anchor -> {target}")
 
 
 # --------------------------------------------------------------------------- main
