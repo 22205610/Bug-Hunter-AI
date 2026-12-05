@@ -13,6 +13,16 @@ permissions:
   contents: read
 
 jobs:
+  pre-commit:
+    name: Pre-commit (hygiene, ruff, actionlint, gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: pre-commit/action@v3.0.1
+
   python:
     name: Python (${{ matrix.package }})
     runs-on: ubuntu-latest
@@ -29,6 +39,9 @@ jobs:
           cache-dependency-path: ${{ matrix.package }}/pyproject.toml
       - name: Install
         run: pip install -e "./${{ matrix.package }}[dev]"
+      - name: Install Chromium (worker only)
+        if: matrix.package == 'worker'
+        run: python -m playwright install --with-deps chromium
       - name: Lint (ruff)
         run: ruff check ${{ matrix.package }}
       - name: Format check (ruff)
@@ -80,6 +93,8 @@ jobs:
         run: |
           curl -fsS http://localhost:8000/api/health
           curl -fsS http://localhost:3000/ | grep -q "Bug Hunter"
+      - name: Chromium works inside the worker image
+        run: docker compose exec -T worker python -c "import asyncio; from bughunter_worker.tasks import browser_check; print(asyncio.run(browser_check({})))"
       - name: Show logs on failure
         if: failure()
         run: docker compose logs
