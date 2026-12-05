@@ -3,7 +3,7 @@
 > Enter a URL. An AI agent opens a real browser, explores the site like a human QA tester, and
 > reports the bugs it finds, with screenshots, reproduction steps and severity.
 
-**Status:** Phase 0 ✅ · Phase 1 ✅ · Phase 2 (architecture and design) in review. See the [roadmap](#roadmap) and [docs](docs/README.md).
+**Status:** Phases 0–2 ✅ · Phase 3 (demo shop with 20 planted bugs) in review. See the [roadmap](#roadmap) and [docs](docs/README.md).
 
 ## How it works
 
@@ -30,6 +30,7 @@ docker compose up --build
 | Frontend | http://localhost:3000                |
 | API      | http://localhost:8000/api/health     |
 | API docs | http://localhost:8000/docs           |
+| Demo shop (buggy test target) | http://localhost:8080 ([planted bugs](demo-site/README.md)) |
 
 ## Optional: local LLM with Ollama
 
@@ -70,7 +71,7 @@ agent/      AI agent loop, bug detectors, LLM providers         → package bugh
 worker/     ARQ background job runner                           → package bughunter_worker
 frontend/   Next.js dashboard (App Router, TypeScript, Tailwind)
 cli/        Command-line tool (stretch goal)
-demo-site/  Intentionally buggy website used as the test target
+demo-site/  Demo shop with 20 switchable planted bugs (test target) → package bughunter_demo
 docs/       SRS, architecture, test plan, evaluation report, guides
 scripts/    Dev utilities
 ```
@@ -101,7 +102,7 @@ may use submitted data (screenshots and page content) to improve their models.
 
 - [x] Phase 0: Project setup
 - [x] Phase 1: Requirements (SRS, user stories, backlog, risks)
-- [ ] Phase 2: Architecture and design
+- [x] Phase 2: Architecture and design
 - [ ] Phase 3: Demo site with planted bugs
 - [ ] Phase 4: Agent core
 - [ ] Phase 5: Backend API and worker

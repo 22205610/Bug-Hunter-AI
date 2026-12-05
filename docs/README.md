@@ -11,6 +11,7 @@
 | Architecture | [Agent design (lifecycle, observation, actions, detectors, guardrails)](architecture/agent-design.md) | 2 |
 | Architecture | [REST API contract (OpenAPI 3.1)](architecture/openapi.yaml) | 2 |
 | Architecture | [JSON Schemas for actions, findings, observations, run events](architecture/schemas/) | 2 |
+| Demo site | [Demo shop and planted bugs](../demo-site/README.md) · [ground truth](../demo-site/planted_bugs.json) | 3 |
 | Decisions | [Architecture decision records](adr/README.md) | ongoing |
 
 **Traceability:** SRS requirement (FR or NFR) → user story → backlog item → sprint. The chain is

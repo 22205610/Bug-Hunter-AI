@@ -256,11 +256,12 @@ flowchart TB
             worker["worker<br/>shm 1 GB"]
             pg[("postgres :5432<br/>127.0.0.1 only")]
             rd[("redis :6379<br/>127.0.0.1 only")]
+            demo["demo-site :8080<br/>planted bugs"]
             vol[("volumes: pgdata,<br/>screenshots")]
         end
     end
     cloud["Gemini API (internet)"]
-    site["Target website<br/>(or demo-site container)"]
+    site["Any target website<br/>(internet)"]
 
     browser --> fe
     browser --> api
@@ -273,10 +274,11 @@ flowchart TB
     worker -->|"host.docker.internal"| ollama
     worker --> cloud
     worker --> site
+    worker -->|"http://demo-site:8080"| demo
 ```
 
-The demo site (Phase 3) runs as an extra Compose service, so demos and evaluation need no
-internet access when Ollama is used (risk R-5).
+The demo shop (Phase 3, [ADR 0009](../adr/0009-demo-site-with-switchable-bugs.md)) runs as a
+Compose service, so demos and evaluation need no internet access when Ollama is used (risk R-5).
 
 ## 7. Cross-cutting concepts
 

@@ -34,8 +34,8 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | T-0 | Project setup: monorepo, Docker Compose, CI, pre-commit | Task | Must | 5 | S0 | Done | FR-34, FR-35, NFR-17 |
 | US-30 | Start everything with one command | Story | Must | 3 | S0 | Done | FR-34, FR-35, NFR-17 |
 | T-1 | Phase 1: SRS, user stories, backlog, risk register | Task | Must | 5 | S1 | Done | — |
-| T-2 | Phase 2: C4 diagrams, ERD, OpenAPI, agent design, sequence diagram | Task | Must | 5 | S1 | In review | NFR-12 |
-| US-28 | A buggy demo site | Story | Must | 8 | S1 | To do | FR-32 |
+| T-2 | Phase 2: C4 diagrams, ERD, OpenAPI, agent design, sequence diagram | Task | Must | 5 | S1 | Done | NFR-12 |
+| US-28 | A buggy demo site | Story | Must | 8 | S1 | In review | FR-32 |
 | US-10 | Observe the page like a tester | Story | Must | 5 | S1 | To do | FR-11 |
 | US-17 | Detect JavaScript errors | Story | Must | 2 | S1 | To do | FR-19 |
 | US-19 | Detect slow pages | Story | Must | 2 | S1 | To do | FR-21 |

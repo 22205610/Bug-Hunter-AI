@@ -13,3 +13,4 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0006](0006-live-events-pubsub-with-replay.md) | Live events via Redis pub/sub with a persisted replay log | Accepted |
 | [0007](0007-agent-as-pure-library.md) | The agent is a pure library behind interfaces | Accepted |
 | [0008](0008-deterministic-detectors-first.md) | Deterministic detectors first; LLM only where code cannot judge | Accepted |
+| [0009](0009-demo-site-with-switchable-bugs.md) | Demo shop with switchable planted bugs as ground truth | Accepted |
