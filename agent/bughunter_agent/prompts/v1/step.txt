@@ -4,7 +4,7 @@ Title: $title
 $messages
 Interactive elements (id | role | label | details):
 $elements
-
+$pending
 Links on this page you have not visited yet: $unvisited
 Pages visited so far: $visited
 

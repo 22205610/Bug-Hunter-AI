@@ -213,6 +213,11 @@ class AgentLoop:
                         visited=self.visited,
                         bug_titles=self.tracker.titles,
                         seconds_left=max(0.0, self.config.max_duration_s - self._elapsed()),
+                        unsubmitted={
+                            form: [i.label for i in inputs]
+                            for form, inputs in self.pending_inputs.items()
+                            if inputs
+                        },
                     )
                 except LLMError as exc:  # a chain only raises once every provider failed
                     return RunStatus.FAILED, f"no LLM available: {exc}"

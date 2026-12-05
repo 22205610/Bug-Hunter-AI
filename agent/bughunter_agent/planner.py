@@ -5,7 +5,7 @@ deterministic action. Only ``ProviderChainError`` (every LLM provider down) esca
 the run cannot continue (agent-design §2, "fatal error").
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from urllib.parse import urldefrag, urljoin
 
@@ -13,6 +13,7 @@ from bughunter_agent import prompts
 from bughunter_agent.actions import decoding_schema, parse_action, same_origin
 from bughunter_agent.browser.observe import Snapshot
 from bughunter_agent.guardrails import Guard
+from bughunter_agent.inputs import classify
 from bughunter_agent.llm.base import LLMProvider, LLMRequest, Message
 from bughunter_agent.models import (
     Action,
@@ -70,6 +71,7 @@ class Planner:
         visited: Sequence[str],
         bug_titles: Sequence[str],
         seconds_left: float,
+        unsubmitted: Mapping[str | None, Sequence[str]] | None = None,
     ) -> Decision:
         observation = snapshot.observation
         text = prompts.step_prompt(
@@ -79,6 +81,7 @@ class Planner:
             history=history[-self.history_window :],
             visited=visited,
             bug_titles=bug_titles,
+            unsubmitted=unsubmitted,
         )
         messages: list[Message] = [Message("user", text, (snapshot.screenshot,))]
         decision = Decision(action=BackAction(reasoning="placeholder"))
@@ -96,9 +99,10 @@ class Planner:
             result = parse_action(response.text, observation, self.base_url)
             errors = result.errors
             if result.action is not None:
-                repeated = repeated_step(result.action, observation, history)
+                action = expand_placeholders(result.action)
+                repeated = repeated_step(action, observation, history)
                 if repeated is None:
-                    decision.action = result.action
+                    decision.action = action
                     return decision
                 errors = [
                     f"this action repeats step {repeated} exactly and would test nothing new; "
@@ -142,13 +146,32 @@ class Planner:
 REPEAT_WINDOW = 3
 
 
-def action_key(action: Action, page_url: str) -> tuple[object, ...] | None:
-    """What makes two actions 'the same'; ``None`` for actions that may repeat (scroll, back)."""
+LONG_TEXT = "LONG_TEXT"
+LONG_TEXT_LENGTH = 5_000
+
+
+def expand_placeholders(action: Action) -> Action:
+    """``LONG_TEXT`` becomes 5000 characters: small models cannot write that much reliably."""
+    if isinstance(action, TypeAction) and LONG_TEXT in action.text:
+        text = action.text.replace(LONG_TEXT, "A" * LONG_TEXT_LENGTH)[:10_000]
+        return action.model_copy(update={"text": text})
+    return action
+
+
+def action_key(
+    action: Action, page_url: str, observation: Observation | None = None
+) -> tuple[object, ...] | None:
+    """What makes two actions 'the same'; ``None`` for actions that may repeat (scroll, back).
+
+    Typing is the same when it puts the same *kind* of input (its class, e.g. ``long``,
+    ``invalid-email``) into the same field: a model easily rewrites one test in new words."""
     match action:
         case ClickAction():
             return ("click", action.element_id)
         case TypeAction():
-            return ("type", action.element_id, action.text, action.submit)
+            element = observation.element(action.element_id) if observation else None
+            what = classify(action.text, element) if element else action.text
+            return ("type", action.element_id, what, action.submit)
         case SelectAction():
             return ("select", action.element_id, action.option)
         case NavigateAction():
@@ -164,7 +187,7 @@ def repeated_step(
 
     A small model easily loops (typing the same text into the same field again and again);
     the planner then asks for something else instead (agent-design §3)."""
-    key = action_key(action, observation.url)
+    key = action_key(action, observation.url, observation)
     if key is None:
         return None
     page = urldefrag(observation.url).url
@@ -173,7 +196,7 @@ def repeated_step(
             step.action is not None
             and step.outcome is StepOutcome.SUCCESS
             and urldefrag(step.url_before).url == page
-            and action_key(step.action, step.url_before) == key
+            and action_key(step.action, step.url_before, observation) == key
         ):
             return step.index
     return None

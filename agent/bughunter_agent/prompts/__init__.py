@@ -1,7 +1,7 @@
 """Versioned prompt templates (agent-design §7). ``PROMPT_VERSION`` is stored with every run so an
 evaluation can be reproduced with the exact prompts it used."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import cache
 from importlib.resources import files
 from string import Template
@@ -112,6 +112,7 @@ def step_prompt(
     history: Sequence[StepRecord],
     visited: Sequence[str],
     bug_titles: Sequence[str],
+    unsubmitted: Mapping[str | None, Sequence[str]] | None = None,
 ) -> str:
     visited_paths = {path_of(u) for u in visited}
     unvisited = [
@@ -133,11 +134,38 @@ def step_prompt(
         title=observation.title,
         messages=messages,
         elements="\n".join(element_line(e, observation) for e in observation.elements) or "(none)",
+        pending=pending_line(observation, unsubmitted or {}),
         unvisited=", ".join(dict.fromkeys(unvisited)) or "(none)",
         visited=", ".join(sorted(visited_paths)) or "(none)",
         history="\n".join(history_line(s) for s in history) or "(none yet)",
         bugs="; ".join(short(t, 60) for t in bug_titles) or "(none yet)",
     )
+
+
+def pending_line(observation: Observation, unsubmitted: Mapping[str | None, Sequence[str]]) -> str:
+    """Remind the model of forms on this page it typed into but never submitted: a typed value
+    tests nothing until the form is sent."""
+    lines = []
+    for form in observation.forms or []:
+        labels = unsubmitted.get(form.id)
+        if not labels or form.is_payment:
+            continue
+        button = next(
+            (
+                e
+                for e in observation.elements
+                if e.form_id == form.id and e.role == "button" and not e.disabled
+            ),
+            None,
+        )
+        how = (
+            f'click {button.id} "{short(button.label, 30)}"'
+            if button
+            else 'type with "submit": true'
+        )
+        fields = ", ".join(short(label, 30) or "(unlabelled)" for label in labels)
+        lines.append(f"Typed but NOT submitted yet: {fields}. To see the result, {how}.")
+    return "\n".join(lines)
 
 
 def repair_prompt(errors: Sequence[str]) -> str:

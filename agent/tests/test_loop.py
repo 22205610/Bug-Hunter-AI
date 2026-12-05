@@ -331,3 +331,11 @@ async def test_memory_sink_logs_a_readable_line_per_event(clean_shop: str) -> No
     assert '"Deals"' in lines[2]
     assert lines[2].endswith("-> /deals")
     assert lines[-1].startswith("run completed: the agent finished")
+
+
+async def test_the_model_is_reminded_of_an_unsubmitted_form(clean_shop: str) -> None:
+    llm = tour(("click", "Sign up"), ("type", "Name", "Ann", False), ("scroll",))
+    await agent(clean_shop, llm).run()
+    prompts = [r.messages[0].text for r in llm.requests]
+    assert "NOT submitted" not in prompts[1]  # before typing
+    assert "Typed but NOT submitted yet: Name. To see the result, click" in prompts[2]

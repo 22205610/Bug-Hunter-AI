@@ -304,7 +304,8 @@ async def test_endless_repeats_end_in_the_fallback() -> None:
     [
         (done(5, TypeAction(element_id="e-000005", text="99", reasoning="r")), False),
         (done(5, TypeAction(element_id="e-000005", text="99", submit=True, reasoning="r")), True),
-        (done(5, TypeAction(element_id="e-000005", text="98", reasoning="r")), True),
+        (done(5, TypeAction(element_id="e-000005", text="98", reasoning="r")), False),  # same class
+        (done(5, TypeAction(element_id="e-000005", text="-1", reasoning="r")), True),
         (done(5, TypeAction(element_id="e-000005", text="99", reasoning="r"), ok=False), True),
         (done(5, TypeAction(element_id="e-000005", text="99", reasoning="r"), BASE + "/"), True),
     ],
@@ -382,3 +383,98 @@ def test_unsubmitted_typing_is_marked_in_the_history() -> None:
     typed = TypeAction(element_id="e-000005", text="99", reasoning="r")
     assert prompts.describe_action(typed).endswith("(not submitted)")
     assert prompts.describe_action(typed.model_copy(update={"submit": True})).endswith("and submit")
+
+
+async def test_a_reworded_long_text_is_still_a_repeat() -> None:
+    long_a = "A very long text to test the input field. " * 30
+    long_b = "Another very long text, worded differently. " * 30
+    history = [done(5, TypeAction(element_id="e-000005", text=long_a, reasoning="r"))]
+    llm = ScriptedProvider([TYPE_99 | {"text": long_b}, TYPE_99 | {"text": "abc"}])
+    decision = await planner(llm).decide(
+        Snapshot(obs(), JPEG), history=history, visited=[], bug_titles=[], seconds_left=60
+    )
+    assert isinstance(decision.action, TypeAction)
+    assert decision.action.text == "abc"
+    assert decision.invalid_outputs == 1
+
+
+async def test_long_text_placeholder_is_expanded() -> None:
+    llm = ScriptedProvider([TYPE_99 | {"text": "LONG_TEXT", "submit": True}])
+    decision = await planner(llm).decide(
+        Snapshot(obs(), JPEG), history=[], visited=[], bug_titles=[], seconds_left=60
+    )
+    assert isinstance(decision.action, TypeAction)
+    assert decision.action.text == "A" * 5000
+    assert decision.action.submit
+    assert "LONG_TEXT" in llm.requests[0].system  # the catalogue explains it
+
+
+def test_placeholder_expansion_respects_the_schema_limit() -> None:
+    from bughunter_agent.planner import expand_placeholders
+
+    many = TypeAction(element_id="e-000005", text="LONG_TEXT " * 3, reasoning="r")
+    assert len(expand_placeholders(many).text) == 10_000  # type: ignore[union-attr]
+    plain = ScrollAction(direction="down", reasoning="r")
+    assert expand_placeholders(plain) is plain
+
+
+def form_page(payment: bool = False, button: bool = True) -> Observation:
+    elements = [
+        Element(id="e-00000a", role="textbox", tag="input", label="Name", form_id="f-1"),
+        Element(id="e-00000b", role="textbox", tag="input", label="", form_id="f-1"),
+    ]
+    if button:
+        elements.append(
+            Element(id="e-00000c", role="button", tag="button", label="Sign up", form_id="f-1")
+        )
+    return Observation(
+        step=3,
+        url=BASE + "/signup",
+        title="Sign up",
+        viewport=Viewport(width=1280, height=800, scroll_y=0, page_height=800),
+        elements=elements,
+        forms=[Form(id="f-1", field_ids=["e-00000a", "e-00000b"], is_payment=payment)],
+    )
+
+
+@pytest.mark.parametrize(
+    ("page", "pending", "expected"),
+    [
+        (
+            form_page(),
+            {"f-1": ["Name", ""]},
+            "Typed but NOT submitted yet: Name, (unlabelled). To see the result, "
+            'click e-00000c "Sign up".',
+        ),
+        (
+            form_page(button=False),
+            {"f-1": ["Name"]},
+            'Typed but NOT submitted yet: Name. To see the result, type with "submit": true.',
+        ),
+        (form_page(payment=True), {"f-1": ["Name"]}, ""),
+        (form_page(), {"other-form": ["Name"]}, ""),
+        (form_page(), {"f-1": []}, ""),
+        (
+            obs(),
+            {"form-1": ["Quantity"], "form-2": ["Card number"]},  # form-2 is a payment form
+            'Typed but NOT submitted yet: Quantity. To see the result, type with "submit": true.',
+        ),
+    ],
+)
+def test_pending_line(
+    page: Observation, pending: dict[str | None, list[str]], expected: str
+) -> None:
+    assert prompts.pending_line(page, pending) == expected
+
+
+async def test_the_step_prompt_reminds_of_unsubmitted_forms() -> None:
+    llm = ScriptedProvider([{"reasoning": "r", "type": "back"}])
+    await planner(llm).decide(
+        Snapshot(form_page(), JPEG),
+        history=[],
+        visited=[],
+        bug_titles=[],
+        seconds_left=60,
+        unsubmitted={"f-1": ["Name"]},
+    )
+    assert "Typed but NOT submitted yet: Name." in llm.requests[0].messages[0].text
