@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Your orders{% endblock %}
+{% block content %}
+<h1>Your orders</h1>
+<table class="orders">
+  <thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for o in orders %}
+    <tr><td>{{ o.number }}</td><td>{{ o.date }}</td><td>{{ o.items }}</td><td>{{ money(o.total_cents) }}</td><td>{{ o.status }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bughunter.local/schemas/planted_bugs.schema.json",
+  "title": "PlantedBugs",
+  "description": "Ground truth for the demo shop: every deliberately planted bug, used to measure recall and precision (FR-32, FR-33).",
+  "type": "object",
+  "required": ["site", "version", "frozen_on", "base_url", "bugs"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "site": { "type": "string" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "frozen_on": { "type": "string", "format": "date" },
+    "base_url": { "type": "string", "format": "uri" },
+    "bugs": {
+      "type": "array",
+      "minItems": 15,
+      "items": { "$ref": "#/$defs/bug" }
+    }
+  },
+  "$defs": {
+    "category": { "enum": ["console", "network", "performance", "visual", "validation"] },
+    "bug": {
+      "type": "object",
+      "required": [
+        "id", "title", "category", "expected_severity", "detection", "location",
+        "description", "steps", "expected", "actual", "match", "holdout"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^(CON|NET|PERF|VIS|VAL)-[0-9]+$" },
+        "title": { "type": "string", "minLength": 5, "maxLength": 100 },
+        "category": { "$ref": "#/$defs/category" },
+        "expected_severity": { "enum": ["critical", "high", "medium", "low"] },
+        "detection": {
+          "description": "deterministic: found by a rule-based detector; llm: needs the visual or logic judge.",
+          "enum": ["deterministic", "llm"]
+        },
+        "location": {
+          "type": "object",
+          "required": ["path"],
+          "additionalProperties": false,
+          "properties": {
+            "path": { "type": "string", "pattern": "^/" },
+            "element": { "type": "string", "minLength": 1 }
+          }
+        },
+        "description": { "type": "string", "minLength": 10 },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 3 }
+        },
+        "expected": { "type": "string", "minLength": 5 },
+        "actual": { "type": "string", "minLength": 5 },
+        "match": {
+          "description": "How the evaluation harness decides that a reported bug is this planted bug.",
+          "type": "object",
+          "required": ["categories", "path_regex"],
+          "additionalProperties": false,
+          "properties": {
+            "categories": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/category" }
+            },
+            "path_regex": { "type": "string", "minLength": 2 },
+            "keywords": {
+              "description": "At least one must appear (case-insensitive) in the reported title or description. Omit to match on category and path only.",
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 2 }
+            }
+          }
+        },
+        "holdout": {
+          "description": "Held out: not used when tuning prompts or detectors (risk R-13); reported separately in the evaluation.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

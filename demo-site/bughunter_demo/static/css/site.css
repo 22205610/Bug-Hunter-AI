@@ -1,0 +1,76 @@
+:root {
+  --ink: #1f2a2c;
+  --muted: #5d6b6e;
+  --paper: #fbfaf7;
+  --panel: #f1eee7;
+  --accent: #2f5d50;
+  --accent-ink: #ffffff;
+  --line: #ddd8cd;
+  --error: #a3261b;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
+a { color: var(--accent); }
+h1, h2, h3 { line-height: 1.2; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+main.wrap { min-height: 70vh; padding-top: 24px; padding-bottom: 48px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+.error { color: var(--error); margin: 0; }
+
+.site-header { background: #fff; border-bottom: 1px solid var(--line); }
+.header-row { display: flex; align-items: center; gap: 24px; padding-top: 14px; padding-bottom: 14px; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 1.25rem; text-decoration: none; color: var(--ink); }
+.site-header nav { display: flex; gap: 18px; }
+.site-header nav a { text-decoration: none; color: var(--ink); }
+.search-form { margin-left: auto; display: flex; gap: 6px; }
+
+.site-footer { background: var(--panel); border-top: 1px solid var(--line); color: var(--muted); }
+.footer-row { display: flex; justify-content: space-between; padding-top: 18px; padding-bottom: 18px; gap: 18px; flex-wrap: wrap; }
+.site-footer nav { display: flex; gap: 18px; }
+
+input, textarea, button { font: inherit; }
+input, textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+button { cursor: pointer; }
+.btn { display: inline-block; padding: 9px 18px; border-radius: 6px; border: 1px solid var(--accent); background: #fff; color: var(--accent); text-decoration: none; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn--on-light { background: #f6f5f1; color: #ffffff; border-color: #f6f5f1; }
+
+.hero { padding: 48px 0 40px; }
+.hero-title { font-size: 2.75rem; margin: 0 0 12px; max-width: 18ch; }
+.hero-title--compact { margin-bottom: -2.6rem; position: relative; }
+.hero-subtitle { font-size: 1.2rem; color: var(--muted); max-width: 46ch; margin: 0 0 24px; }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 32px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card img { width: 100%; height: auto; border-radius: 6px; display: block; }
+.card-link { text-decoration: none; color: var(--ink); }
+.card-title { font-size: 1.05rem; margin: 12px 0 4px; }
+.card-title--one-line { white-space: nowrap; }
+.price { font-weight: 600; margin: 0; }
+
+.panel { background: var(--panel); border-radius: 10px; padding: 20px; margin: 24px 0; }
+.newsletter form, .coupon { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+.product { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.product-image { width: 100%; height: auto; border-radius: 10px; background: var(--panel); }
+.crumbs { color: var(--muted); }
+.specs { border-collapse: collapse; margin: 16px 0; }
+.specs th, .specs td { text-align: left; padding: 4px 16px 4px 0; }
+.add-form { display: flex; gap: 10px; align-items: center; margin: 16px 0; }
+.add-form input { width: 5em; }
+.reviews { padding-left: 1.2em; }
+
+table.cart, table.orders { width: 100%; border-collapse: collapse; margin: 16px 0; }
+.cart th, .cart td, .orders th, .orders td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+.cart input { width: 5em; }
+
+.stack { display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
+.stack button { margin-top: 12px; align-self: flex-start; }
+.summary { padding-left: 1.2em; }
+
+.deal-list { list-style: none; padding: 0; }
+.deal-list li { display: flex; gap: 14px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.was { text-decoration: line-through; color: var(--muted); }
+.badge { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 10px; font-size: 0.85rem; }

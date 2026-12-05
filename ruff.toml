@@ -7,6 +7,7 @@ select = ["E", "W", "F", "I", "B", "UP", "S", "ASYNC", "RUF", "SIM", "PT"]
 
 [lint.per-file-ignores]
 "**/tests/**" = ["S101"]  # assert is fine in tests
+"demo-site/bughunter_demo/catalog.py" = ["RUF001"]  # "×" in product dimensions is intended
 
 [lint.isort]
-known-first-party = ["bughunter_api", "bughunter_agent", "bughunter_worker"]
+known-first-party = ["bughunter_api", "bughunter_agent", "bughunter_worker", "bughunter_demo"]

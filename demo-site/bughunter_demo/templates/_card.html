@@ -1,0 +1,7 @@
+<article class="card">
+  <a href="/products/{{ p.id }}" class="card-link">
+    <img src="/static/img/product-{{ p.id }}.svg" alt="{{ p.name }}" width="320" height="220">
+    <h3 class="card-title{{ ' card-title--one-line' if one_line_titles else '' }}">{{ p.name }}</h3>
+  </a>
+  <p class="price">{{ money(p.price_cents) }}</p>
+</article>

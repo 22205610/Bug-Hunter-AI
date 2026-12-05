@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/products">Products</a> / {{ product.name }}</p>
+<div class="product">
+  <img class="product-image" src="{{ image }}" alt="{{ product.name }}" width="480" height="330">
+  <div>
+    <h1>{{ product.name }}</h1>
+    <p class="price">{{ money(product.price_cents) }}</p>
+    <p>{{ product.summary }}</p>
+    <table class="specs">
+      <tr><th scope="row">Dimensions</th><td>{{ dimensions }}</td></tr>
+      <tr><th scope="row">Material</th><td>{{ product.specs.get('material', '') }}</td></tr>
+    </table>
+    <form class="add-form" method="post" action="/cart/add">
+      <input type="hidden" name="product_id" value="{{ product.id }}">
+      <label for="quantity">Quantity</label>
+      <input id="quantity" name="quantity" type="number" min="1" max="99" value="1">
+      <button class="btn btn-primary" type="submit">Add to cart</button>
+    </form>
+    <button class="btn" type="button" id="wishlist-button">Add to wishlist</button>
+    <p id="wishlist-message" role="status"></p>
+  </div>
+</div>
+<section id="reviews">
+  <h2>Reviews</h2>
+  <p id="reviews-status" class="muted">Loading reviews…</p>
+  <ul id="reviews-list" class="reviews"></ul>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  const productId = {{ product.id }};
+
+{% if not bug('CON-2') %}
+  function saveToWishlist(id) {
+    const saved = JSON.parse(localStorage.getItem("wishlist") || "[]");
+    if (!saved.includes(id)) saved.push(id);
+    localStorage.setItem("wishlist", JSON.stringify(saved));
+    document.getElementById("wishlist-message").textContent = "Saved to your wishlist.";
+  }
+{% endif %}
+  document.getElementById("wishlist-button").addEventListener("click", () => saveToWishlist(productId));
+
+  fetch(`/api/products/${productId}/reviews`)
+    .then((response) => {
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      return response.json();
+    })
+    .then((data) => {
+      const status = document.getElementById("reviews-status");
+      const list = document.getElementById("reviews-list");
+      if (data.reviews.length === 0) {
+        status.textContent = "No reviews yet.";
+        return;
+      }
+      status.textContent = `Average rating ${data.average} / 5`;
+      for (const review of data.reviews) {
+        const item = document.createElement("li");
+        item.textContent = `${"★".repeat(review.rating)} ${review.text} — ${review.author}`;
+        list.appendChild(item);
+      }
+    })
+    .catch(() => {
+      document.getElementById("reviews-status").textContent = "Reviews are unavailable right now.";
+    });
+</script>
+{% endblock %}

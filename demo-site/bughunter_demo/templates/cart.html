@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Cart{% endblock %}
+{% block content %}
+<h1>Your cart</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if lines %}
+<form method="post" action="/cart/update">
+  <table class="cart">
+    <thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td><a href="/products/{{ line.product.id }}">{{ line.product.name }}</a></td>
+        <td>{{ money(line.product.price_cents) }}</td>
+        <td>
+          <label class="sr-only" for="qty-{{ line.product.id }}">Quantity of {{ line.product.name }}</label>
+          <input id="qty-{{ line.product.id }}" name="qty_{{ line.product.id }}" type="number"{% if not bug('VAL-2') %} min="0"{% endif %} max="99" value="{{ line.quantity }}">
+        </td>
+        <td>{{ money(line.line_total) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><th colspan="3">Total</th><td id="cart-total">{{ money(total) }}</td></tr></tfoot>
+  </table>
+  <button class="btn" type="submit">Update cart</button>
+</form>
+
+<div class="panel coupon">
+  <label for="coupon-code">Coupon code</label>
+  <input id="coupon-code" type="text" autocomplete="off">
+  <button class="btn" type="button" id="apply-coupon">Apply</button>
+  <p id="coupon-message" role="status"></p>
+</div>
+
+<a class="btn btn-primary" href="/checkout">Go to checkout</a>
+{% else %}
+<p>Your cart is empty. <a href="/products">Browse products</a></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if lines %}
+<script>
+  document.getElementById("apply-coupon").addEventListener("click", () => {
+    const code = document.getElementById("coupon-code").value;
+    const message = document.getElementById("coupon-message");
+    fetch(`/api/coupons/check?code=${encodeURIComponent(code)}`)
+      .then((response) => response.json())
+{% if bug('CON-3') %}
+      .then((data) => { message.textContent = data.result.message; });
+{% else %}
+      .then((data) => { message.textContent = data.message; })
+      .catch(() => { message.textContent = "Coupons cannot be checked right now."; });
+{% endif %}
+  });
+</script>
+{% endif %}
+{% endblock %}

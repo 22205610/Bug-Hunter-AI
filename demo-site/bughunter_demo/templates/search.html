@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search</h1>
+{% if not query.strip() %}
+  <p>Type a product name in the search box, for example “candle”.</p>
+{% elif results %}
+  <p>{{ results | length }} result{{ '' if results | length == 1 else 's' }} for “{{ query }}”</p>
+  <div class="grid">
+    {% for p in results %}{% with one_line_titles=False %}{% include "_card.html" %}{% endwith %}{% endfor %}
+  </div>
+{% else %}
+  <p>No products match “{{ query }}”.</p>
+{% endif %}
+{% endblock %}

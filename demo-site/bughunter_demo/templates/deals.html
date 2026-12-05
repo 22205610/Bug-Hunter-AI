@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Deals{% endblock %}
+{% block content %}
+<h1>This week's deals</h1>
+<ul class="deal-list">
+  {% for p in products %}
+  <li>
+    <a href="/products/{{ p.id }}">{{ p.name }}</a>
+    <span class="was">{{ money(p.price_cents) }}</span>
+    <strong>{{ money(p.deal_price_cents) }}</strong>
+    <span class="badge">−{{ p.deal_percent }}%</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

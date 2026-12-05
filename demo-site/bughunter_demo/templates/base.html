@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Pebble &amp; Pine</title>
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/site.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">Pebble &amp; Pine</a>
+      <nav aria-label="Main">
+        <a href="/products">Products</a>
+        <a href="/deals">Deals</a>
+        <a href="/account/orders">Orders</a>
+        <a href="/signup">Sign up</a>
+        <a href="/cart">Cart ({{ cart_count }})</a>
+      </nav>
+      <form class="search-form" action="/search" method="get" role="search">
+        <label class="sr-only" for="site-search">Search products</label>
+        <input id="site-search" name="q" type="search" placeholder="Search products" value="{{ query | default('') }}">
+        <button type="submit">Search</button>
+      </form>
+    </div>
+  </header>
+  <main class="wrap">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <span>© 2026 Pebble &amp; Pine · Small-batch homewares</span>
+      <nav aria-label="Footer">
+        <a href="/about">About us</a>
+        <a href="/contact">Contact</a>
+        <a href="{{ '/shipping-returns' if bug('NET-1') else '/shipping' }}">Shipping &amp; returns</a>
+      </nav>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

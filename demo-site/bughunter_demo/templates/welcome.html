@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<h1>Welcome, {{ name }}!</h1>
+<p>Your account is ready. We sent a confirmation to <strong id="welcome-email">{{ email }}</strong>.</p>
+<p><a href="/products">Start shopping</a></p>
+{% endblock %}

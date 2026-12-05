@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+<h1>Checkout</h1>
+{% if errors.cart %}<p class="error" role="alert">{{ errors.cart }}</p>{% endif %}
+{% if lines %}
+<ul class="summary">
+  {% for line in lines %}<li>{{ line.quantity }} × {{ line.product.name }} — {{ money(line.line_total) }}</li>{% endfor %}
+  <li><strong>Total: {{ money(total) }}</strong></li>
+</ul>
+<form class="stack" method="post" action="/checkout">
+  <label for="name">Full name</label>
+  <input id="name" name="name" autocomplete="name" value="{{ form.name | default('') }}">
+  {% if errors.name %}<p class="error">{{ errors.name }}</p>{% endif %}
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="email" value="{{ form.email | default('') }}">
+  {% if errors.email %}<p class="error">{{ errors.email }}</p>{% endif %}
+  <label for="address">Delivery address</label>
+  <textarea id="address" name="address" rows="3">{{ form.address | default('') }}</textarea>
+  {% if errors.address %}<p class="error">{{ errors.address }}</p>{% endif %}
+  <p class="muted">Payment is taken on delivery; this demo shop never asks for card details.</p>
+  <button class="btn btn-primary{{ ' btn--on-light' if bug('VIS-3') else '' }}" type="submit">Place order</button>
+</form>
+{% elif not errors.cart %}
+<p>Your cart is empty. <a href="/products">Browse products</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Message sent{% endblock %}
+{% block content %}
+<h1>Thanks, {{ name }}!</h1>
+<p>We usually reply within one working day.</p>
+<div id="chat-widget"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+{% if bug('CON-4') %}
+  console.error("Chat widget failed to initialise: missing configuration");
+{% else %}
+  document.getElementById("chat-widget").textContent = "Need a faster answer? Call us on weekdays from 9:00 to 17:00.";
+{% endif %}
+</script>
+{% endblock %}

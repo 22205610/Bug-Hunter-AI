@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Order confirmed{% endblock %}
+{% block content %}
+<h1>Thank you for your order</h1>
+<p>Your order number is <strong id="order-number">{{ number }}</strong>. Total: {{ money(total) }}.</p>
+<p><a href="/products">Continue shopping</a></p>
+{% endblock %}

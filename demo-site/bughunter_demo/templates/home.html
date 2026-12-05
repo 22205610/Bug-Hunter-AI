@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1 class="hero-title{{ ' hero-title--compact' if bug('VIS-1') else '' }}">Made slowly, used daily</h1>
+  <p class="hero-subtitle">Small-batch homewares from independent makers, delivered in plastic-free packaging.</p>
+  <a class="btn btn-primary" href="/products">Shop all products</a>
+</section>
+
+<h2>Featured</h2>
+<div class="grid">
+  {% for p in featured %}{% with one_line_titles=False %}{% include "_card.html" %}{% endwith %}{% endfor %}
+</div>
+
+<section class="panel newsletter">
+  <h2>Join the newsletter</h2>
+  <p>New makers and seasonal offers, once a month.</p>
+  <form id="newsletter-form">
+    <label for="newsletter-email">Email address</label>
+    <input id="newsletter-email" name="email" type="email" required autocomplete="email">
+    <button class="btn btn-primary" type="submit">Subscribe</button>
+  </form>
+  <p id="newsletter-message" role="status"></p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+{% if bug('CON-1') %}
+  window.dataLayer.push({ event: "page_view", page: "home" });
+{% else %}
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ event: "page_view", page: "home" });
+{% endif %}
+</script>
+<script>
+  document.getElementById("newsletter-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = document.getElementById("newsletter-email").value;
+    const message = document.getElementById("newsletter-message");
+{% if bug('NET-4') %}
+    await fetch("/api/newsleter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    message.textContent = "Thanks for subscribing!";
+{% else %}
+    const response = await fetch("/api/newsletter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await response.json();
+    message.textContent = data.message;
+{% endif %}
+  });
+</script>
+{% endblock %}
