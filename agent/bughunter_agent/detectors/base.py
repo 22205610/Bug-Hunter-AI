@@ -38,6 +38,8 @@ class StepContext:
     evidence: Evidence
     config: DetectorConfig
     judge: Judge | None = None
+    visual_judge: bool = True  # which LLM judges this run uses (RunConfig decides)
+    logic_judge: bool = True
     submitted_inputs: Sequence[TypedInput] = ()  # inputs in the form this action submitted
     page_text: str = ""  # visible text after the action, for the logic judge
     judges_allowed: bool = True  # False when the run is short of time (agent-design §10)

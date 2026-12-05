@@ -75,6 +75,7 @@ def tour(*moves: Move, then: str = "finish") -> ScriptedProvider:
         (["scan", "http://shop.test", "--deny-list", "("], "invalid regular expression"),
         (["scan", "http://shop.test", "--report", "r.pdf"], "must end in .json, .md, .html"),
         (["scan", "http://shop.test", "--provider", "openai"], "invalid choice"),
+        (["scan", "http://shop.test", "--visual-judge", "--no-judges"], "not allowed with"),
         ([], "required: command"),
     ],
 )
@@ -92,6 +93,7 @@ def test_defaults() -> None:
     assert (args.steps, args.minutes, args.fail_on) == (30, 5.0, "critical")
     assert args.categories == tuple(BugCategory)
     assert not args.no_judges
+    assert not args.visual_judge
     assert not args.headed
 
 
@@ -164,7 +166,8 @@ def test_scan_of_the_buggy_shop_writes_reports_and_fails_on_critical(
     data = json.loads((out / "report.json").read_text())
     assert data["run"]["status"] == "completed"
     assert data["run"]["llm"] == "scripted"
-    assert data["run"]["config"]["judges"] is False
+    assert data["run"]["config"]["logic_judge"] is False
+    assert data["run"]["config"]["visual_judge"] is False
     assert data["summary"]["by_severity"]["critical"] == 1
     assert all((out / b["screenshot"]).is_file() for b in data["bugs"] if b["screenshot"])
     assert extra.read_text() == (out / "report.md").read_text()
@@ -250,3 +253,13 @@ def test_python_dash_m_entry_point() -> None:
     assert done.returncode == 0
     assert "usage: bughunter scan" in done.stdout
     assert "--fail-on" in done.stdout
+
+
+def test_visual_judge_is_opt_in(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted(monkeypatch, tour())
+    run("scan", clean_shop, "-q", "--visual-judge", "--out", str(tmp_path))
+    config = json.loads((tmp_path / "report.json").read_text())["run"]["config"]
+    assert config["visual_judge"] is True
+    assert config["logic_judge"] is True

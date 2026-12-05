@@ -1,19 +1,33 @@
 """Observe a page: screenshot + compact element list with stable IDs (FR-11, ADR 0005)."""
 
+import contextlib
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 
 from bughunter_agent.models import Constraints, Element, Form, Observation, Viewport
 
+MAX_LAYOUT_ISSUES = 20
+
 
 @cache
-def _script() -> str:
-    return files("bughunter_agent.browser").joinpath("extract.js").read_text(encoding="utf-8")
+def _script(name: str = "extract.js") -> str:
+    return files("bughunter_agent.browser").joinpath(name).read_text(encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class LayoutIssue:
+    """A layout defect found by ``layout.js``: broken-image, overlap, clipped, invisible-text."""
+
+    kind: str
+    selector: str
+    text: str
+    detail: dict[str, Any] = field(default_factory=dict)
 
 
 def element_id(role: str, tag: str, label: str, input_type: str, href_path: str, form: str) -> str:
@@ -36,6 +50,7 @@ def assign_ids(base_ids: list[str]) -> list[str]:
 class Snapshot:
     observation: Observation
     screenshot: bytes
+    layout: list[LayoutIssue] = field(default_factory=list)
 
     @property
     def page_key(self) -> str:
@@ -113,4 +128,15 @@ async def observe(
     observation, ids = build_observation(raw, step, page.url)
     await page.evaluate("ids => window.__bhAssignIds(ids)", ids)
     screenshot = await page.screenshot(type="jpeg", quality=80, timeout=timeout_ms)
-    return Snapshot(observation, screenshot)
+    return Snapshot(observation, screenshot, await layout_issues(page))
+
+
+async def layout_issues(page: Page) -> list[LayoutIssue]:
+    """Run the layout checks; a failure here never breaks observation."""
+    with contextlib.suppress(PlaywrightError):
+        raw = await page.evaluate(_script("layout.js"), MAX_LAYOUT_ISSUES)
+        return [
+            LayoutIssue(str(i["kind"]), str(i["selector"]), str(i["text"]), dict(i["detail"]))
+            for i in raw
+        ]
+    return []

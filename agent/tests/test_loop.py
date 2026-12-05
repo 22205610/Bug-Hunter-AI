@@ -34,7 +34,7 @@ def agent(
     **config: Any,
 ) -> AgentLoop:
     cancel = config.pop("cancel", None)
-    options: dict[str, Any] = {"max_steps": 20, "max_duration_s": 120.0, "judges": False}
+    options: dict[str, Any] = {"max_steps": 20, "max_duration_s": 120.0, "logic_judge": False}
     return AgentLoop(
         RunConfig(base_url=url, **(options | config)),
         llm,
@@ -136,7 +136,8 @@ async def test_judges_report_visual_and_logic_findings(shop: str) -> None:
         shop,
         tour(("click", "Sign up"), ("type", "Email", "not-an-email", True)),
         judge_llm=judge_llm,
-        judges=True,
+        visual_judge=True,
+        logic_judge=True,
     ).run()
     purposes = [r.purpose for r in judge_llm.requests]
     assert purposes.count("visual") == 3  # home, sign-up, sign-up after submit: one per page state
@@ -257,7 +258,7 @@ class Exploding(BaseDetector):
 
 
 async def test_detector_errors_are_counted_not_fatal(clean_shop: str) -> None:
-    config = RunConfig(base_url=clean_shop, judges=False, max_steps=3)
+    config = RunConfig(base_url=clean_shop, logic_judge=False, max_steps=3)
     loop = AgentLoop(config, tour(("scroll",)), detectors=[Exploding()])
     result = await loop.run()
     assert result.status is RunStatus.COMPLETED

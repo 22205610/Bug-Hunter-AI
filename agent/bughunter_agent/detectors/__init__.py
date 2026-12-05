@@ -12,6 +12,7 @@ from bughunter_agent.detectors.base import (
     StepContext,
 )
 from bughunter_agent.detectors.console import ConsoleErrorDetector
+from bughunter_agent.detectors.layout import LayoutDetector
 from bughunter_agent.detectors.network import BrokenLinkDetector, NetworkErrorDetector
 from bughunter_agent.detectors.performance import PerformanceDetector
 from bughunter_agent.detectors.validation import ValidationDetector
@@ -22,7 +23,7 @@ REGISTRY: dict[BugCategory, list[Callable[[], Detector]]] = {
     BugCategory.CONSOLE: [ConsoleErrorDetector],
     BugCategory.NETWORK: [NetworkErrorDetector, BrokenLinkDetector],
     BugCategory.PERFORMANCE: [PerformanceDetector],
-    BugCategory.VISUAL: [VisualDetector],
+    BugCategory.VISUAL: [LayoutDetector, VisualDetector],
     BugCategory.VALIDATION: [ValidationDetector],
 }
 

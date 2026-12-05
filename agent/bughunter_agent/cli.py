@@ -98,9 +98,13 @@ def parser() -> argparse.ArgumentParser:
         default=tuple(BugCategory),
         help="comma-separated: " + ",".join(c.value for c in BugCategory) + " (all)",
     )
-    what.add_argument(
-        "--no-judges", action="store_true", help="skip the LLM visual and logic judges"
+    judges = what.add_mutually_exclusive_group()
+    judges.add_argument(
+        "--visual-judge",
+        action="store_true",
+        help="also let the LLM judge screenshots (slower; small models over-report)",
     )
+    judges.add_argument("--no-judges", action="store_true", help="use no LLM judges at all")
     what.add_argument("--focus", help="steer the agent, e.g. 'the checkout flow'")
     what.add_argument(
         "--slow-ms", type=positive_int, default=3000, help="slow-page threshold in ms (3000)"
@@ -182,7 +186,8 @@ async def scan(args: argparse.Namespace, say: Callable[[str], None]) -> int:
         max_steps=args.steps,
         max_duration_s=args.minutes * 60,
         detectors=args.categories,
-        judges=not args.no_judges,
+        visual_judge=args.visual_judge,
+        logic_judge=not args.no_judges,
         focus=args.focus,
         deny_list_regex=args.deny_list,
         headless=not args.headed,

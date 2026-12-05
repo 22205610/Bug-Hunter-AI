@@ -233,7 +233,8 @@ loop (NFR-12).
 | NetworkErrorDetector | network | `response`, `requestfailed` | Status ≥ 400 or failed request to the target origin (document, xhr, fetch) | Document 5xx: **critical**; XHR 5xx: **high**; 404 page or broken link: **medium**; other 4xx: **low** |
 | BrokenLinkDetector | network | Same-domain `href`s seen in observations | HEAD (fallback GET) returns ≥ 400, checked once per URL at run end | **medium** |
 | PerformanceDetector | performance | Navigation timing (`loadEventEnd`), slow responses | Load > 3 s (configurable) or navigation timeout (15 s) | Timeout: **high**; > 2× threshold: **medium**; else **low** |
-| VisualDetector | visual | Screenshot (new page/DOM hash only) | LLM finding with confidence ≥ 0.6 | LLM proposes; capped at **high** |
+| LayoutDetector | visual | In-page checks during Observe (`layout.js`, new page state only) | Broken image; text drawn over unrelated text (> 25% of the smaller box); text cut off by `overflow`/ellipsis; text contrast < 1.3:1 (ADR 0012) | Unreadable text: **high**; broken image, overlap: **medium**; cut off: **low** |
+| VisualDetector (opt-in) | visual | Screenshot (new page/DOM hash only) | LLM finding with confidence ≥ 0.6, only with `visual_judge` on | LLM proposes; capped at **high** |
 | ValidationDetector | validation | Typed inputs + classes, response after submit | (a) 5xx or JS error right after an edge-case submit, or (b) logic judge says invalid input was accepted | (a) **high**; (b) LLM proposes, capped at **high**, at least **medium** if the input was clearly invalid |
 
 **Critical** is reserved for deterministic evidence (server error on a page load); LLM-judged
@@ -262,11 +263,17 @@ NFR-1 requires 30 steps in ≤ 5 min, which is **≤ 10 s per step** on average.
 |---|---|---|
 | Observe (load wait, screenshot, extract) | 1.5 s | |
 | Think (planner LLM call) | 5 s | Measured: gemma3:4b ≈ 4.9 s warm on an M1 |
-| Act | 1.5 s | |
+| Act | 1.5 s | Includes waiting until no request has been in flight for 0.3 s (max 3 s) |
 | Check (deterministic) | 0.2 s | |
-| Visual judge | 5 s, on about 30% of steps | Only for new pages (DOM hash cache) |
+| Visual judge | 5 s, on about 30% of steps | Opt-in (ADR 0012); only for new pages (DOM hash cache) |
 | Logic judge | 5 s, on about 15% of steps | Only after an edge-case form submit |
 | **Average** | **≈ 9.2 s** | Tight. Mitigations: run judges concurrently with the next Think; skip judges when < 20% of the time is left |
+
+**Measured on 2026-12-05** (gemma3:4b through Ollama, MacBook with 8 GB RAM, 15 steps on the demo
+shop): about **20 s per step**, almost all of it the planner call with a screenshot, and about
+**34 s** on steps where the visual judge also ran. NFR-1 is therefore not met with this local
+model on this machine. Gemini is expected to be several times faster; measuring it, and
+planner calls with a smaller or no screenshot, is part of the Phase 4 evaluation.
 
 ## 11. Guardrails
 
@@ -312,6 +319,7 @@ flowchart LR
 | llm_provider / LLM_FALLBACK_PROVIDERS | gemini / ollama | RunConfig / env |
 | OLLAMA_MODEL / GEMINI_MODEL | gemma3:4b / (vision-capable free-tier model) | env |
 | detectors | all five | RunConfig |
+| visual_judge / logic_judge | off / on | RunConfig (ADR 0012) |
 | slow_page_threshold_ms / navigation_timeout_ms / action_timeout_ms | 3000 / 15000 / 10000 | env |
 | visual_confidence_threshold | 0.6 | env |
 | history_window / max_elements | 8 / 150 | env |

@@ -82,7 +82,7 @@ def describe_action(action: Action | None, label: str | None = None) -> str:
         case ClickAction():
             return f"click {action.element_id}{target}"
         case TypeAction():
-            submit = " and submit" if action.submit else ""
+            submit = " and submit" if action.submit else " (not submitted)"
             return f'type "{short(action.text, 40)}" into {action.element_id}{target}{submit}'
         case SelectAction():
             return f'select "{action.option}" in {action.element_id}{target}'

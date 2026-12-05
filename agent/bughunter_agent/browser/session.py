@@ -100,6 +100,7 @@ class BrowserSession:
         self._started = time.perf_counter()
         self._tasks: set[asyncio.Task[None]] = set()
         self._opening = False  # True while the session opens a page of its own
+        self._inflight: set[Request] = set()
 
     @property
     def page(self) -> Page:
@@ -148,11 +149,30 @@ class BrowserSession:
                 await self._pw.stop()
         self._browser = self._pw = self._context = self._page = None
 
+    async def settle(self, *, quiet_ms: int = 300, max_ms: int = 3_000) -> bool:
+        """Wait until no request has been in flight for ``quiet_ms`` (at most ``max_ms``), so
+        fetches started by an action, and errors in their callbacks, belong to this step.
+        Unlike Playwright's ``networkidle`` this also waits for requests that start a moment
+        after a click. Returns ``False`` if the page never went quiet (e.g. long polling)."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max_ms / 1000
+        quiet_since = loop.time()
+        while True:
+            now = loop.time()
+            if self._inflight:
+                quiet_since = now
+            elif now - quiet_since >= quiet_ms / 1000:
+                return True
+            if now >= deadline:
+                return False
+            await asyncio.sleep(0.025)
+
     async def recover(self) -> None:
         """Replace a crashed or stuck page with a fresh one on the start page."""
         if self._context is None:
             raise RuntimeError("browser session is not started")
         old = self._page
+        self._inflight.clear()  # requests of the old page will never finish
         self._opening = True
         try:
             self._page = await self._context.new_page()
@@ -186,8 +206,17 @@ class BrowserSession:
         page.on("pageerror", self._on_page_error)
         page.on("response", self._on_response)
         page.on("requestfailed", self._on_request_failed)
+        page.on("request", self._on_request)
+        page.on("requestfinished", self._on_request_done)
+        page.on("requestfailed", self._on_request_done)
         page.on("dialog", self._on_dialog)
         page.on("framenavigated", lambda frame: self._on_navigated(page, frame))
+
+    def _on_request(self, request: Request) -> None:
+        self._inflight.add(request)
+
+    def _on_request_done(self, request: Request) -> None:
+        self._inflight.discard(request)
 
     def _on_console(self, message: ConsoleMessage) -> None:
         location = message.location

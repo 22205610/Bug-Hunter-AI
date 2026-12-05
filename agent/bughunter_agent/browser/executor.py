@@ -24,7 +24,7 @@ from bughunter_agent.models import (
     TypeAction,
 )
 
-SETTLE_MS = 1_500  # time to let fetch/XHR calls after an action finish
+SETTLE_MS = 3_000  # at most this long for fetch/XHR calls started by an action
 
 
 @dataclass
@@ -72,8 +72,7 @@ async def execute(session: BrowserSession, action: Action, step: int) -> ActResu
                 session.evidence.navigation_timeout = True
                 raise
             session.evidence.load_ms = await _measure_load(page)
-        with contextlib.suppress(PlaywrightTimeoutError):
-            await page.wait_for_load_state("networkidle", timeout=SETTLE_MS)
+        await session.settle(max_ms=SETTLE_MS)
         outcome, error = StepOutcome.SUCCESS, None
     except PlaywrightTimeoutError as exc:
         if isinstance(action, NavigateAction | BackAction) or session.evidence.navigated:

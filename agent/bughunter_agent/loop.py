@@ -56,7 +56,8 @@ class RunConfig:
     max_steps: int = 30
     max_duration_s: float = 300.0
     detectors: tuple[BugCategory, ...] = ALL_CATEGORIES
-    judges: bool = True  # LLM judges for visual and logic bugs
+    visual_judge: bool = False  # LLM screenshot judge: opt-in (FR-22, ADR 0012)
+    logic_judge: bool = True  # LLM judge for invalid input that was accepted (FR-23)
     focus: str | None = None
     deny_list_regex: str = DEFAULT_DENY_LIST
     headless: bool = True
@@ -124,7 +125,9 @@ class AgentLoop:
             deny_list=config.deny_list_regex,
         )
         self.judge = (
-            Judge(judge_llm or llm, config.visual_confidence_threshold) if config.judges else None
+            Judge(judge_llm or llm, config.visual_confidence_threshold)
+            if config.visual_judge or config.logic_judge
+            else None
         )
         self.detectors = (
             list(detectors) if detectors is not None else detector_registry.build(config.detectors)
@@ -273,6 +276,8 @@ class AgentLoop:
             evidence=evidence,
             config=self.detector_config,
             judge=self.judge,
+            visual_judge=self.config.visual_judge,
+            logic_judge=self.config.logic_judge,
             submitted_inputs=submitted,
             page_text=await self._page_text(session) if submitted else "",
             judges_allowed=self._elapsed()

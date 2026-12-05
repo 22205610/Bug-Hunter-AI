@@ -7,7 +7,7 @@ the run cannot continue (agent-design §2, "fatal error").
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from urllib.parse import urldefrag
+from urllib.parse import urldefrag, urljoin
 
 from bughunter_agent import prompts
 from bughunter_agent.actions import decoding_schema, parse_action, same_origin
@@ -18,9 +18,13 @@ from bughunter_agent.models import (
     Action,
     BackAction,
     ClickAction,
+    NavigateAction,
     Observation,
     ScrollAction,
+    SelectAction,
+    StepOutcome,
     StepRecord,
+    TypeAction,
 )
 
 
@@ -90,15 +94,22 @@ class Planner:
             decision.llm_calls += 1
             decision.replies.append(response.text)
             result = parse_action(response.text, observation, self.base_url)
+            errors = result.errors
             if result.action is not None:
-                decision.action = result.action
-                return decision
+                repeated = repeated_step(result.action, observation, history)
+                if repeated is None:
+                    decision.action = result.action
+                    return decision
+                errors = [
+                    f"this action repeats step {repeated} exactly and would test nothing new; "
+                    "choose another element, another value or another page"
+                ]
             decision.invalid_outputs += 1
-            decision.errors = result.errors
+            decision.errors = errors
             if attempt < self.max_repairs:
                 messages += [
                     Message("assistant", response.text[:2000]),
-                    Message("user", prompts.repair_prompt(result.errors)),
+                    Message("user", prompts.repair_prompt(errors)),
                 ]
         decision.action = self.fallback(observation, visited)
         decision.used_fallback = True
@@ -126,3 +137,43 @@ class Planner:
                 direction="down", reasoning="Fallback: scroll to see more of the page."
             )
         return BackAction(reasoning="Fallback: nothing new here, go back.")
+
+
+REPEAT_WINDOW = 3
+
+
+def action_key(action: Action, page_url: str) -> tuple[object, ...] | None:
+    """What makes two actions 'the same'; ``None`` for actions that may repeat (scroll, back)."""
+    match action:
+        case ClickAction():
+            return ("click", action.element_id)
+        case TypeAction():
+            return ("type", action.element_id, action.text, action.submit)
+        case SelectAction():
+            return ("select", action.element_id, action.option)
+        case NavigateAction():
+            return ("navigate", urldefrag(urljoin(page_url, action.url)).url)
+        case _:
+            return None
+
+
+def repeated_step(
+    action: Action, observation: Observation, history: Sequence[StepRecord]
+) -> int | None:
+    """The index of a recent successful step on this page that did exactly the same thing.
+
+    A small model easily loops (typing the same text into the same field again and again);
+    the planner then asks for something else instead (agent-design §3)."""
+    key = action_key(action, observation.url)
+    if key is None:
+        return None
+    page = urldefrag(observation.url).url
+    for step in reversed(history[-REPEAT_WINDOW:]):
+        if (
+            step.action is not None
+            and step.outcome is StepOutcome.SUCCESS
+            and urldefrag(step.url_before).url == page
+            and action_key(step.action, step.url_before) == key
+        ):
+            return step.index
+    return None

@@ -27,7 +27,7 @@ class ValidationDetector(BaseDetector):
         crash = self._crash(ctx, edge)
         if crash:
             return crash
-        if ctx.judge is None or not ctx.judges_allowed or ctx.after is None:
+        if ctx.judge is None or not ctx.logic_judge or not ctx.judges_allowed or not ctx.after:
             return []
         status = next(
             (r.status for r in reversed(ctx.evidence.responses) if r.resource_type == "document"),

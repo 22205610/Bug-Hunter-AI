@@ -258,3 +258,127 @@ async def test_all_providers_down_propagates() -> None:
 def test_action_adapter_round_trip() -> None:
     action = TypeAction(element_id="e-000005", text="-1", reasoning="r")
     assert ACTION_ADAPTER.validate_json(action.model_dump_json()) == action
+
+
+# --------------------------------------------------------------------------- repeats
+
+
+def done(index: int, action: object, url: str = BASE + "/cart", ok: bool = True) -> StepRecord:
+    return StepRecord(
+        index=index,
+        url_before=url,
+        url_after=url,
+        action=action,
+        outcome=StepOutcome.SUCCESS if ok else StepOutcome.FAILED,
+        duration_ms=10,
+        started_at=datetime.now(UTC),
+    )
+
+
+TYPE_99 = {"reasoning": "big", "type": "type", "element_id": "e-000005", "text": "99"}
+
+
+async def test_an_exact_repeat_is_sent_back_for_repair() -> None:
+    history = [done(5, TypeAction(element_id="e-000005", text="99", reasoning="big"))]
+    llm = ScriptedProvider([TYPE_99, TYPE_99 | {"text": "-1"}])
+    decision = await planner(llm).decide(
+        Snapshot(obs(), JPEG), history=history, visited=[], bug_titles=[], seconds_left=60
+    )
+    assert isinstance(decision.action, TypeAction)
+    assert decision.action.text == "-1"
+    assert decision.invalid_outputs == 1
+    assert "repeats step 5 exactly" in llm.requests[1].messages[-1].text
+
+
+async def test_endless_repeats_end_in_the_fallback() -> None:
+    history = [done(5, TypeAction(element_id="e-000005", text="99", reasoning="big"))]
+    decision = await planner(ScriptedProvider([TYPE_99] * 3)).decide(
+        Snapshot(obs(), JPEG), history=history, visited=[], bug_titles=[], seconds_left=60
+    )
+    assert decision.used_fallback
+    assert decision.errors[0].startswith("this action repeats step 5")
+
+
+@pytest.mark.parametrize(
+    ("earlier", "allowed"),
+    [
+        (done(5, TypeAction(element_id="e-000005", text="99", reasoning="r")), False),
+        (done(5, TypeAction(element_id="e-000005", text="99", submit=True, reasoning="r")), True),
+        (done(5, TypeAction(element_id="e-000005", text="98", reasoning="r")), True),
+        (done(5, TypeAction(element_id="e-000005", text="99", reasoning="r"), ok=False), True),
+        (done(5, TypeAction(element_id="e-000005", text="99", reasoning="r"), BASE + "/"), True),
+    ],
+)
+async def test_what_counts_as_a_repeat(earlier: StepRecord, allowed: bool) -> None:
+    llm = ScriptedProvider([TYPE_99])
+    decision = await planner(llm).decide(
+        Snapshot(obs(), JPEG), history=[earlier], visited=[], bug_titles=[], seconds_left=60
+    )
+    assert (decision.invalid_outputs == 0) is allowed
+
+
+async def test_repeats_are_only_checked_in_a_short_window() -> None:
+    scroll = ScrollAction(direction="down", reasoning="r")
+    history = [
+        done(1, TypeAction(element_id="e-000005", text="99", reasoning="r")),
+        *(done(i, scroll) for i in range(2, 5)),
+    ]
+    decision = await planner(ScriptedProvider([TYPE_99])).decide(
+        Snapshot(obs(), JPEG), history=history, visited=[], bug_titles=[], seconds_left=60
+    )
+    assert decision.invalid_outputs == 0
+
+
+@pytest.mark.parametrize(
+    ("earlier", "reply"),
+    [
+        (ScrollAction(direction="down", reasoning="r"), {"type": "scroll", "direction": "down"}),
+        (BackAction(reasoning="r"), {"type": "back"}),
+    ],
+)
+async def test_scroll_and_back_may_repeat(earlier: object, reply: dict[str, str]) -> None:
+    llm = ScriptedProvider([{"reasoning": "again"} | reply])
+    decision = await planner(llm).decide(
+        Snapshot(obs(), JPEG),
+        history=[done(5, earlier)],
+        visited=[],
+        bug_titles=[],
+        seconds_left=60,
+    )
+    assert decision.invalid_outputs == 0
+
+
+@pytest.mark.parametrize(
+    ("earlier", "reply"),
+    [
+        (
+            ClickAction(element_id="e-000002", reasoning="r"),
+            {"type": "click", "element_id": "e-000002"},
+        ),
+        (
+            NavigateAction(url="/deals", reasoning="r"),
+            {"type": "navigate", "url": BASE + "/deals#top"},
+        ),
+    ],
+)
+async def test_clicks_and_navigation_repeats_are_caught(
+    earlier: object, reply: dict[str, str]
+) -> None:
+    llm = ScriptedProvider(
+        [{"reasoning": "again"} | reply], then={"reasoning": "r", "type": "back"}
+    )
+    decision = await planner(llm).decide(
+        Snapshot(obs(), JPEG),
+        history=[done(5, earlier)],
+        visited=[],
+        bug_titles=[],
+        seconds_left=60,
+    )
+    assert decision.invalid_outputs == 1
+    assert isinstance(decision.action, BackAction)
+
+
+def test_unsubmitted_typing_is_marked_in_the_history() -> None:
+    typed = TypeAction(element_id="e-000005", text="99", reasoning="r")
+    assert prompts.describe_action(typed).endswith("(not submitted)")
+    assert prompts.describe_action(typed.model_copy(update={"submit": True})).endswith("and submit")

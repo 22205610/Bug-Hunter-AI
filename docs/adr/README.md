@@ -16,3 +16,4 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0009](0009-demo-site-with-switchable-bugs.md) | Demo shop with switchable planted bugs as ground truth | Accepted |
 | [0010](0010-flat-decoding-schema.md) | A flat schema for constrained decoding, the strict schema for validation | Accepted |
 | [0011](0011-block-navigation-with-empty-response.md) | Block off-site navigation with an empty response, not an abort | Accepted |
+| [0012](0012-deterministic-layout-checks.md) | Deterministic layout checks; the LLM visual judge is opt-in | Accepted |

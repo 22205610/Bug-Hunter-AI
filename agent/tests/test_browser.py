@@ -4,7 +4,7 @@ import pytest
 
 from bughunter_agent.browser.executor import execute
 from bughunter_agent.browser.observe import assign_ids, element_id, observe
-from bughunter_agent.browser.session import BrowserConfig, BrowserSession
+from bughunter_agent.browser.session import BrowserConfig, BrowserSession, Evidence
 from bughunter_agent.guardrails import Guard
 from bughunter_agent.models import (
     BackAction,
@@ -389,3 +389,48 @@ async def test_guard_layer_2_blocks_script_redirects(
     await eventually(lambda: bool(session.evidence.blocked))
     assert page.url == shop + "/about"
     assert session.finish_step().blocked == [other_origin + "/products"]
+
+
+async def test_async_errors_after_a_click_belong_to_that_step(
+    session: BrowserSession, shop: str
+) -> None:
+    """CON-3: the coupon fetch starts after the click and its callback throws later; both
+    must be in the click's evidence (Playwright's networkidle returns too early here)."""
+    page = session.page
+    await page.goto(shop + "/products/1")
+
+    async def act(label: str, text: str | None = None) -> Evidence:
+        observation = (await observe(page, 1)).observation
+        target = next(e for e in observation.elements if e.label == label)
+        action = (
+            TypeAction(element_id=target.id, text=text, reasoning=R)
+            if text is not None
+            else ClickAction(element_id=target.id, reasoning=R)
+        )
+        session.start_step()
+        assert (await execute(session, action, 1)).outcome is StepOutcome.SUCCESS
+        return session.finish_step()
+
+    await act("Add to cart")
+    await act("Coupon code", "SAVE10")
+    evidence = await act("Apply")
+    assert any("reading 'message'" in e for e in evidence.page_errors)
+    assert any("/api/coupons/check" in r.url for r in evidence.responses)
+
+
+async def test_settle_waits_for_requests_that_start_late(
+    clean_session: BrowserSession, clean_shop: str
+) -> None:
+    page = clean_session.page
+    await page.goto(clean_shop + "/")
+    clean_session.start_step()
+    await page.evaluate("setTimeout(() => fetch('/healthz'), 150)")
+    assert await clean_session.settle()
+    assert [r.url for r in clean_session.finish_step().responses] == [clean_shop + "/healthz"]
+
+
+async def test_settle_gives_up_on_a_busy_page(session: BrowserSession, shop: str) -> None:
+    page = session.page
+    await page.goto(shop + "/")
+    await page.evaluate("() => { fetch('/deals'); }")  # PERF-1: slow at test speed too
+    assert not await session.settle(quiet_ms=100, max_ms=150)

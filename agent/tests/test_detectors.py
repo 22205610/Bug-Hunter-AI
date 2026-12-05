@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from bughunter_agent import detectors
-from bughunter_agent.browser.observe import Snapshot
+from bughunter_agent.browser.observe import LayoutIssue, Snapshot
 from bughunter_agent.browser.session import ConsoleEntry, Evidence, FailedRequest, ResponseEntry
 from bughunter_agent.detectors.base import (
     BaseDetector,
@@ -17,6 +17,7 @@ from bughunter_agent.detectors.base import (
     bounded_llm_severity,
 )
 from bughunter_agent.detectors.console import ConsoleErrorDetector
+from bughunter_agent.detectors.layout import LayoutDetector
 from bughunter_agent.detectors.network import (
     BrokenLinkDetector,
     NetworkErrorDetector,
@@ -478,3 +479,85 @@ def test_page_key_changes_when_a_message_appears() -> None:
     plain, with_message = snapshot(messages=()), snapshot(messages=("Thanks!",))
     assert plain.page_key != with_message.page_key
     assert snapshot().page_key == snapshot().page_key
+
+
+# --------------------------------------------------------------------------- layout
+
+
+def laid_out(*issues: LayoutIssue, url: str = f"{BASE}/products/2") -> Snapshot:
+    base = snapshot(url)
+    return Snapshot(base.observation, base.screenshot, list(issues))
+
+
+LAYOUT_CASES = [
+    (
+        LayoutIssue("broken-image", "div.product > img", "Walnut board", {"src": f"{BASE}/x.jpg"}),
+        Severity.MEDIUM,
+        "Broken image: Walnut board",
+        "could not be loaded",
+    ),
+    (
+        LayoutIssue("broken-image", "img", "", {"src": f"{BASE}/img/x.jpg"}),
+        Severity.MEDIUM,
+        "Broken image: /img/x.jpg",
+        "x.jpg",
+    ),
+    (
+        LayoutIssue("overlap", "h1|p", "'Title' and 'Subtitle'", {"overlap": 0.88}),
+        Severity.MEDIUM,
+        "Text overlaps other text: 'Title' and 'Subtitle'",
+        "88% of the smaller text",
+    ),
+    (
+        LayoutIssue("clipped", "h3.card-title", "Long name", {"needed_px": 300, "shown_px": 120}),
+        Severity.LOW,
+        "Text is cut off: 'Long name'",
+        "needs 300 px but shows 120 px",
+    ),
+    (
+        LayoutIssue("invisible-text", "button.btn", "Place order", {"contrast": 1.09}),
+        Severity.HIGH,
+        "Text is not readable (contrast 1.09:1): 'Place order'",
+        "at least 4.5:1",
+    ),
+    (LayoutIssue("wobble", "div", "x", {}), Severity.LOW, "Layout problem (wobble): x", "wobble"),
+]
+
+
+@pytest.mark.parametrize(("issue", "severity", "title", "described"), LAYOUT_CASES)
+async def test_layout_findings(
+    issue: LayoutIssue, severity: Severity, title: str, described: str
+) -> None:
+    found = await LayoutDetector().on_step(ctx(after=laid_out(issue)))
+    assert len(found) == 1
+    bug = found[0]
+    assert (bug.severity, bug.title) == (severity, title)
+    assert described in bug.description
+    assert bug.category is BugCategory.VISUAL
+    assert bug.signature == f"{issue.kind}|{issue.selector}"
+    assert bug.evidence["selector"] == issue.selector
+    assert bug.url == f"{BASE}/products/2"
+
+
+async def test_layout_detector_reports_each_page_state_once() -> None:
+    detector = LayoutDetector()
+    issue = LAYOUT_CASES[0][0]
+    assert len(await detector.on_step(ctx(after=laid_out(issue)))) == 1
+    assert await detector.on_step(ctx(after=laid_out(issue))) == []
+    assert await detector.on_step(ctx(after=laid_out())) == []
+    assert await detector.on_step(ctx()) == []  # no page after the action
+
+
+def test_visual_category_runs_layout_checks_first() -> None:
+    assert [type(d) for d in detectors.build(["visual"])] == [LayoutDetector, VisualDetector]
+
+
+async def test_judges_can_be_switched_off_separately() -> None:
+    llm = ScriptedProvider(then=judged(item()))
+    visual_off = ctx(after=snapshot(), judge=Judge(llm))
+    visual_off.visual_judge = False
+    assert await VisualDetector().on_step(visual_off) == []
+    logic_off = ctx(after=snapshot(), judge=Judge(llm), inputs=(EMAIL,))
+    logic_off.logic_judge = False
+    assert await ValidationDetector().on_step(logic_off) == []
+    assert llm.requests == []

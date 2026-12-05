@@ -1,4 +1,6 @@
-"""Visual defects judged by a vision LLM on new page states (FR-22, NFR-18 opt-in)."""
+"""Visual defects judged by a vision LLM on new page states (FR-22). Opt-in (ADR 0012): the
+deterministic LayoutDetector covers the common defects; a small local model reports many
+false positives."""
 
 from bughunter_agent.bugs import title_signature
 from bughunter_agent.detectors.base import BaseDetector, StepContext, bounded_llm_severity
@@ -13,7 +15,9 @@ class VisualDetector(BaseDetector):
         self._seen: set[str] = set()
 
     async def on_step(self, ctx: StepContext) -> list[Finding]:
-        if ctx.after is None or ctx.judge is None or not ctx.judges_allowed:
+        if ctx.after is None or ctx.judge is None or not ctx.visual_judge:
+            return []
+        if not ctx.judges_allowed:
             return []
         key = ctx.after.page_key
         if key in self._seen:
