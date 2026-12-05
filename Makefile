@@ -29,7 +29,7 @@ test:  ## All test suites with coverage gates
 
 docs:  ## Requirements/backlog/risk consistency checks + script tests
 	$(BIN)/python scripts/check_docs.py
-	$(BIN)/mypy --strict scripts/check_docs.py scripts/check_compose.py
+	$(BIN)/mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py
 	cd scripts && ../$(BIN)/pytest -q --no-cov
 
 check: lint typecheck test docs  ## Everything CI runs (except Docker)

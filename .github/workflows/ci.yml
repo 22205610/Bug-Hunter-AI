@@ -35,7 +35,7 @@ jobs:
       - name: Requirements, backlog and risk consistency
         run: python scripts/check_docs.py
       - name: Type-check scripts
-        run: mypy --strict scripts/check_docs.py scripts/check_compose.py
+        run: mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py
       - name: Script tests
         working-directory: scripts
         run: pytest -q
