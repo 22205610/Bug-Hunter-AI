@@ -58,6 +58,14 @@ def test_schema_rejects_a_bad_entry(bugs: list[dict[str, Any]]) -> None:
     )
 
 
+def test_schema_format_checks_are_active(ground_truth: dict[str, Any]) -> None:
+    """Without the format extras a bad URL or date would silently pass."""
+    schema = json.loads((ROOT / "planted_bugs.schema.json").read_text())
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    assert not validator.is_valid({**ground_truth, "base_url": "not a url"})
+    assert not validator.is_valid({**ground_truth, "frozen_on": "5 December"})
+
+
 def test_ids_match_the_code(bugs: list[dict[str, Any]]) -> None:
     ids = [b["id"] for b in bugs]
     assert len(ids) == len(set(ids)), "duplicate IDs"
