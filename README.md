@@ -17,7 +17,7 @@ visual/layout problems (vision LLM), and input-validation and logic issues.
 
 ## Quick start
 
-Requirements: Docker with Docker Compose v2.
+Requirements: Docker with Docker Compose v2 ([OrbStack](https://orbstack.dev) or Docker Desktop on macOS).
 
 ```bash
 git clone <repo-url> bug-hunter && cd bug-hunter
@@ -30,6 +30,20 @@ docker compose up --build
 | Frontend | http://localhost:3000                |
 | API      | http://localhost:8000/api/health     |
 | API docs | http://localhost:8000/docs           |
+
+## Optional: local LLM with Ollama
+
+Ollama is the fallback when Gemini is rate-limited, and gives a fully private mode
+(`LLM_PROVIDER=ollama`) in which screenshots never leave your machine. Run it natively, not in
+Docker (Docker on macOS has no GPU access):
+
+```bash
+brew install ollama && brew services start ollama   # or the installer from ollama.com
+ollama pull gemma3:4b                               # ~3.3 GB, vision-capable
+```
+
+Containers reach it at `http://host.docker.internal:11434`. See
+[ADR 0002](docs/adr/0002-ollama-local-llm-fallback.md).
 
 ## Local development (without Docker)
 
@@ -72,7 +86,10 @@ GitHub Actions · pytest · Vitest
 Every push and PR runs, per package: **ruff** (lint and format), **mypy --strict**, **pytest** with
 ≥ 70% coverage, **eslint**, **tsc**, **Vitest** with ≥ 70% coverage, a production build, and a
 Docker Compose smoke test that boots the whole stack and probes it.
-Pre-commit hooks run ruff, actionlint, private-key detection and file hygiene checks.
+Pre-commit hooks (also enforced in CI) run ruff, actionlint, **gitleaks** secret scanning,
+private-key detection and file hygiene checks. **Dependabot** opens weekly grouped update PRs.
+
+Key design decisions are recorded in [docs/adr](docs/adr/README.md).
 
 ## Responsible use
 
