@@ -104,7 +104,7 @@ def test_uncovered_must_fr_caught(docs: dict[str, str]) -> None:
     docs["stories"] = replace_once(
         docs["stories"], "**Requirements:** FR-19\n", "**Requirements:** FR-20\n"
     )
-    docs["backlog"] = replace_once(docs["backlog"], "| To do | FR-19 |", "| To do | FR-20 |")
+    docs["backlog"] = replace_once(docs["backlog"], " | FR-19 |", " | FR-20 |")  # any status
     assert_caught(errors_for(docs), "FR-19 (Must) is not covered by any user story")
 
 
