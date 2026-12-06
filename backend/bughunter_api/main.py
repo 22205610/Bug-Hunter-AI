@@ -14,9 +14,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from bughunter_api import __version__, errors
-from bughunter_api.api import auth, health, projects
+from bughunter_api.api import auth, health, projects, runs
 from bughunter_api.config import Settings, get_settings
 from bughunter_api.csrf import csrf_middleware
+from bughunter_api.queue import ArqQueue, RunQueue
 from bughunter_api.security import Passwords
 from bughunter_db import create_engine, session_factory
 from bughunter_db.crypto import CredentialCipher
@@ -24,14 +25,21 @@ from bughunter_db.crypto import CredentialCipher
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Open the database pool and the Redis client for the app's lifetime."""
+    """Open the database pool, the Redis client and the job queue for the app's lifetime."""
     settings: Settings = app.state.settings
     engine = create_engine(settings.database_url)
     app.state.sessionmaker = session_factory(engine)
     app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    queue: RunQueue | None = app.state.queue
+    own_queue = queue is None
     try:
+        if own_queue:
+            app.state.queue = await ArqQueue.connect(settings.redis_url)
         yield
     finally:
+        if own_queue and app.state.queue is not None:
+            await app.state.queue.aclose()
+            app.state.queue = None
         await app.state.redis.aclose()
         await engine.dispose()
 
@@ -41,6 +49,7 @@ def create_app(
     *,
     passwords: Passwords | None = None,
     clock: Callable[[], float] = time.time,
+    queue: RunQueue | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
@@ -48,6 +57,7 @@ def create_app(
     app.state.passwords = passwords or Passwords()
     app.state.cipher = CredentialCipher(settings.credential_keys)
     app.state.clock = clock
+    app.state.queue = queue  # None: an ARQ queue is opened in lifespan
     errors.install(app)
     # Middleware added last runs first: CORS wraps everything, so even a CSRF rejection
     # carries the CORS headers the browser needs to read it.
@@ -62,4 +72,5 @@ def create_app(
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(projects.router, prefix="/api")
+    app.include_router(runs.router, prefix="/api")
     return app

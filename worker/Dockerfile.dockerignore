@@ -1,0 +1,11 @@
+# Used for worker/Dockerfile, whose build context is the repository root.
+# Allow-list: send only what the image needs (never .env, .venv, reports or screenshots).
+*
+!db/pyproject.toml
+!db/bughunter_db
+!agent/pyproject.toml
+!agent/bughunter_agent
+!worker/pyproject.toml
+!worker/bughunter_worker
+**/__pycache__
+**/*.egg-info

@@ -235,9 +235,22 @@ sequenceDiagram
     API-->>FE: results / report file
 ```
 
-**Cancel:** `POST /api/runs/{id}/cancel` sets the Redis key `run:{id}:cancel`. The loop checks the
-`CancelToken` before every step and during LLM waits, closes the browser, and finishes as
-`cancelled` with its partial results within 10 s (FR-9).
+**Cancel:** `POST /api/runs/{id}/cancel` ends a run that is still `queued` at once (a
+conditional UPDATE, so a worker that claims it at the same moment skips it). For a `running`
+run it sets the Redis key `bh:run:{id}:cancel`. The worker polls the key every second. The
+agent checks its `CancelToken` before every step and stops there; a step still busy 5 s later
+(a slow LLM answer, a hanging page) is interrupted. Either way the browser is closed and the
+run finishes as `cancelled` with its partial results within 10 s (FR-9).
+
+**Orphaned runs:** while it executes a run, the worker refreshes `bh:run:{id}:heartbeat`
+(TTL 30 s) every 10 s. Every worker checks at start-up and every 15 s for `running` runs without
+a heartbeat and for `queued` runs whose job is gone, and ends them as `failed` with their partial
+results, so a crashed worker's runs are failed within 45 s (NFR-6). Exactly one final status is
+ever recorded: every transition is a conditional UPDATE from the expected status.
+
+**Execution limits:** a job is never retried (`max_tries=1`). The agent stops itself at
+`max_duration_s`; a step that overruns it by more than 60 s is interrupted (`timed_out`). A crash
+fails the run with `internal error: <type>`; details go to the log, not to the user.
 
 **Reconnect:** events are stored with a gap-free `seq` per run. A client that reconnects with
 `after_seq=N` first receives the stored events after N, then live ones, so no event is lost or
@@ -286,7 +299,7 @@ Compose service, so demos and evaluation need no internet access when Ollama is 
 |---|---|
 | Configuration | Environment variables via pydantic-settings; `.env.example` documents all of them; no secrets in code (gitleaks in CI) |
 | Errors | API: RFC 9457 problem+json, never stack traces. Agent: each step in try/except; failures are recorded as a step outcome, never raised out of the loop (NFR-5) |
-| Logging | Structured JSON logs with `run_id` and `step` fields (NFR-14) |
+| Logging | Worker: one JSON object per line, with `run_id` on every line written while a run executes, the agent's and libraries' own lines included (NFR-14) |
 | Security | Argon2 password hashes, JWT in httpOnly cookies, CSRF double-submit, CORS allow-list, login rate limit, Fernet-encrypted target credentials, 404 for foreign resources (ADR 0003) |
 | Time limits | Run: `max_duration_s`; step actions: 10 s; navigation: 15 s; LLM call: 30 s; all configurable |
 | Concurrency | One browser context per run; `max_jobs` per worker; runs never share state |

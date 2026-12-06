@@ -321,6 +321,13 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503":
+          description: The job queue is unavailable; the run is recorded as failed. Retry later.
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds to wait }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
 
   /api/runs/{runId}:
     parameters: [{ $ref: "#/components/parameters/RunId" }]

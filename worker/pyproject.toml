@@ -3,15 +3,28 @@ name = "bughunter-worker"
 version = "0.1.0"
 description = "Bug Hunter background job runner (ARQ + Redis)"
 requires-python = ">=3.12"
+# Also needs the agent and the shared database package, installed from ./agent and ./db
+# alongside this one (Makefile, CI, Dockerfile). They are deliberately not listed here: the
+# names are not on PyPI, and a listed name could be resolved from there (dependency confusion).
 dependencies = [
     "arq>=0.26",
+    # <6: ARQ requires redis<6.
+    "redis>=5.2,<6",
     "pydantic-settings>=2.6",
     # Must match the Playwright Docker base image tag in worker/Dockerfile.
     "playwright==1.65.3",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "pytest-cov>=6.0", "mypy>=1.13", "ruff>=0.8"]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "mypy>=1.13",
+    "ruff>=0.8",
+    "jsonschema>=4.23",  # events are checked against run-event.schema.json
+    "types-jsonschema",
+]
 
 [build-system]
 requires = ["setuptools>=75"]
@@ -23,5 +36,10 @@ include = ["bughunter_worker*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-addopts = "--cov=bughunter_worker --cov-report=term-missing --cov-fail-under=70"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "--strict-markers --cov=bughunter_worker --cov-report=term-missing --cov-fail-under=70"
+
+[tool.coverage.run]
+# SQLAlchemy's async mode runs code in greenlets; without this coverage misses those lines.
+concurrency = ["greenlet", "thread"]

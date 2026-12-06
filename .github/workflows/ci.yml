@@ -44,7 +44,7 @@ jobs:
       - name: OpenAPI, JSON Schemas and data model
         run: python scripts/check_design.py
       - name: Type-check scripts
-        run: mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py
+        run: mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py scripts/smoke_run.py
       - name: Script tests
         working-directory: scripts
         run: pytest -q
@@ -99,10 +99,13 @@ jobs:
       - name: Install
         run: pip install -e "./${{ matrix.package }}[dev]"
       - name: Install the shared database package (ADR 0014)
-        if: matrix.package == 'backend'
+        if: contains(fromJSON('["backend", "worker"]'), matrix.package)
         run: pip install -e ./db
-      - name: Install the demo shop (agent integration-test target)
-        if: matrix.package == 'agent'
+      - name: Install the agent (the worker runs it)
+        if: matrix.package == 'worker'
+        run: pip install -e ./agent
+      - name: Install the demo shop (agent and worker integration-test target)
+        if: contains(fromJSON('["agent", "worker"]'), matrix.package)
         run: pip install -e ./demo-site
       - name: Install Chromium (packages that drive a browser)
         if: contains(fromJSON('["agent", "worker", "demo-site"]'), matrix.package)
@@ -172,6 +175,8 @@ jobs:
         run: docker compose exec -T demo-site python -m bughunter_demo.smoke
       - name: Chromium works inside the worker image
         run: docker compose exec -T worker python -c "import asyncio; from bughunter_worker.tasks import browser_check; print(asyncio.run(browser_check({})))"
+      - name: A test run goes through API, queue, worker, Chromium and the demo shop
+        run: python scripts/smoke_run.py
       - name: Show logs on failure
         if: failure()
         run: docker compose logs

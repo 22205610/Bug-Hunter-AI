@@ -53,7 +53,11 @@ services:
         condition: service_healthy
 
   worker:
-    build: ./worker
+    build:
+      context: .  # the image also needs the agent and the shared db/ package
+      dockerfile: worker/Dockerfile
+    # A crashed worker comes back and fails the runs it left behind (NFR-6).
+    restart: unless-stopped
     environment:
       <<: *common-env
       LLM_PROVIDER: ${LLM_PROVIDER:-gemini}

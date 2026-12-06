@@ -161,7 +161,7 @@ erDiagram
 |---|---|---|---|
 | id | uuid | PK | |
 | run_id | uuid | FK → test_runs ON DELETE CASCADE | |
-| idx | int | NOT NULL, UNIQUE (run_id, idx) | 0-based step number |
+| idx | int | NOT NULL, UNIQUE (run_id, idx) | Step number, from 1 (step 1 opens the start page) |
 | url, page_title | text | | Page before the action |
 | action | jsonb | NOT NULL | Matches [action.schema.json](schemas/action.schema.json) |
 | outcome | enum step_outcome | NOT NULL | success, failed, blocked (guardrail), skipped |
@@ -174,7 +174,7 @@ erDiagram
 |---|---|---|---|
 | id | uuid | PK | |
 | run_id | uuid | FK → test_runs ON DELETE CASCADE | |
-| path | text | NOT NULL | Relative to the screenshot volume: `{run_id}/{step_idx:04d}.png`; never user-controlled |
+| path | text | NOT NULL | Relative to the screenshot volume: `{run_id}/{step_idx:04d}.jpg` (JPEG, as the agent captures it); built from ids only, never user-controlled |
 | width, height, size_bytes | int | NOT NULL | |
 | sha256 | char(64) | NOT NULL | Integrity, and skipping visual judgement of identical screens |
 
@@ -228,3 +228,10 @@ Short-lived state lives in Redis, not PostgreSQL. Every key has a TTL, so nothin
 | `bh:session:{sid}` | hash | refresh lifetime (7 days), renewed on refresh | `user`, the current refresh-token `jti`, the previous `jti` and when it was replaced | API: login, refresh, logout ([ADR 0015](../adr/0015-server-side-sessions-in-redis.md)) |
 | `bh:login-failures:ip:{ip}` | counter | 60 s from the first failure | Failed logins from one client IP | API: login |
 | `bh:login-failures:email:{sha256}` | counter | 60 s from the first failure | Failed logins for one e-mail (hashed, so the key does not reveal it) | API: login |
+| `bh:run:{run_id}:cancel` | string | 24 h | Set when the user cancels a running run; the worker polls it every second (FR-9) | API: cancel |
+| `bh:run:{run_id}:heartbeat` | string | 30 s, refreshed every 10 s | Present while a worker is executing the run; a running run without it is orphaned (NFR-6) | Worker |
+| `arq:job:run:{run_id}` (and ARQ's queue keys) | ARQ job | ARQ's own | The queued `execute_run` job; the job id is the run's, so a run is queued at most once | API: start; ARQ |
+
+Live events go over the pub/sub channel `run:{run_id}` (ADR 0006). A channel stores nothing: an
+event is first committed to `run_events`, then published, so a client that missed it replays it.
+The names are defined once, in `bughunter_db.runs`, for both the API and the worker.
