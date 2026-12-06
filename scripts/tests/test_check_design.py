@@ -183,6 +183,8 @@ def test_missing_erd_caught() -> None:
         ("Epic A: Accounts and access", "epic-a-accounts-and-access"),
         ("US-1: Register an account", "us-1-register-an-account"),
         ("`code` and **bold**", "code-and-bold"),
+        ("Measure the agent (evaluation)", "measure-the-agent-evaluation"),  # parentheses kept
+        ("See [ADR 0002](adr/0002.md) here", "see-adr-0002-here"),  # a link keeps its text
     ],
 )
 def test_github_anchor(heading: str, anchor: str) -> None:

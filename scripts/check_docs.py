@@ -268,7 +268,8 @@ def check_risks(text: str, errors: list[str]) -> None:
 
 def github_anchor(heading: str) -> str:
     """Anchor GitHub generates for a Markdown heading."""
-    text = re.sub(r"[`*_\[\]]|\(([^)]*)\)", "", heading.strip()).lower()
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading.strip())  # [text](url) -> text
+    text = re.sub(r"[`*_\[\]]", "", text).lower()
     text = re.sub(r"[^\w\- ]", "", text)
     return text.replace(" ", "-")
 
