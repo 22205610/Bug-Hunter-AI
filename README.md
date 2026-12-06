@@ -94,6 +94,10 @@ DEMO_BUGS=none .venv/bin/uvicorn bughunter_demo.main:create_app --factory --port
     --clean-target http://localhost:8081 --clean-runs 2
 ```
 
+**Latest results:** [docs/evaluation/results.md](docs/evaluation/results.md). On the demo shop, the
+agent found 48% of planted bugs per run against 40% for random clicking, with no false alarms
+on the clean shop, in about 2 minutes per run with Gemini.
+
 It reports recall (overall, per category, for the holdout bugs alone), precision, false
 positives per run, false alarms on the clean shop, mean time, the share of runs within five
 minutes and LLM calls per run. The random baseline repeats exactly for the same seed; LLM runs
