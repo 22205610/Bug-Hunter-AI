@@ -315,7 +315,7 @@ flowchart LR
     step took 2,192 tokens and 2 min 50 s, so the run timed out and failed. In the same
     measurements, 99% of 663 real answers had at most 237 tokens.
   - A cut-off answer is invalid JSON and goes through repair and fallback.
-  - The cap is not passed to Gemini yet: Gemini 2.5 counts thinking tokens against
+  - The cap is not passed to Gemini yet: Gemini's thinking models count thinking tokens against
     `maxOutputTokens`.
 - A 5xx error keeps the server's error text, so a provider fault can be diagnosed afterwards.
 

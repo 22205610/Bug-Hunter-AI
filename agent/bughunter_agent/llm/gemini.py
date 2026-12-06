@@ -13,7 +13,9 @@ from bughunter_agent.llm.base import (
 )
 from bughunter_agent.llm.http import post_json
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+# gemini-2.5-flash is "no longer available to new users" (HTTP 404, December 2026); this is
+# the replacement Google names. Measured: about 3.7 s per agent step, JSON and images work.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 
@@ -53,7 +55,7 @@ class GeminiProvider:
             contents.append(
                 {"role": "model" if message.role == "assistant" else "user", "parts": parts}
             )
-        # max_output_tokens is not passed on: Gemini 2.5 counts its thinking tokens against
+        # max_output_tokens is not passed on: Gemini's thinking models count thinking tokens against
         # maxOutputTokens, so a limit sized for the answer could cut the answer off. To be
         # measured with a key before it is used.
         config: dict[str, Any] = {"temperature": request.temperature}
