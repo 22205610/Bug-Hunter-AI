@@ -18,3 +18,4 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0011](0011-block-navigation-with-empty-response.md) | Block off-site navigation with an empty response, not an abort | Accepted |
 | [0012](0012-deterministic-layout-checks.md) | Deterministic layout checks; the LLM visual judge is opt-in | Accepted |
 | [0013](0013-page-evidence-overrules-the-logic-judge.md) | The page's own rejection overrules the logic judge | Accepted |
+| [0014](0014-shared-database-package.md) | A shared database package, migrated by the backend at start-up | Accepted |

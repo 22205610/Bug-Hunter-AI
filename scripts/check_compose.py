@@ -1,7 +1,8 @@
 """Static sanity check of docker-compose.yml (useful where Docker is not installed).
 
 Checks: expected services exist, every depends_on target exists and has a healthcheck
-(in compose or in its Dockerfile), and every build context has a Dockerfile.
+(in compose or in its Dockerfile), and every service's Dockerfile exists (the compose
+``dockerfile:`` path, relative to the build context, or ``Dockerfile`` in it).
 """
 
 import sys
@@ -22,23 +23,28 @@ def main(compose_file: Path = ROOT / "docker-compose.yml") -> int:
     if set(services) != EXPECTED:
         errors.append(f"services {sorted(services)} != expected {sorted(EXPECTED)}")
 
-    def build_context(svc: dict[str, Any]) -> Path | None:
+    base = compose_file.parent
+
+    def dockerfile(svc: dict[str, Any]) -> Path | None:
         build = svc.get("build")
         if build is None:
             return None
-        return ROOT / (build if isinstance(build, str) else build["context"])
+        if isinstance(build, str):
+            return base / build / "Dockerfile"
+        context, name = str(build.get("context", ".")), str(build.get("dockerfile", "Dockerfile"))
+        return base / context / name
 
     def has_healthcheck(name: str) -> bool:
         svc = services[name]
         if "healthcheck" in svc:
             return True
-        ctx = build_context(svc)
-        return ctx is not None and "HEALTHCHECK" in (ctx / "Dockerfile").read_text()
+        path = dockerfile(svc)
+        return path is not None and path.is_file() and "HEALTHCHECK" in path.read_text()
 
     for name, svc in services.items():
-        ctx = build_context(svc)
-        if ctx is not None and not (ctx / "Dockerfile").is_file():
-            errors.append(f"{name}: missing {ctx / 'Dockerfile'}")
+        path = dockerfile(svc)
+        if path is not None and not path.is_file():
+            errors.append(f"{name}: missing {path}")
         for dep, cond in (svc.get("depends_on") or {}).items():
             if dep not in services:
                 errors.append(f"{name}: depends on unknown service {dep}")

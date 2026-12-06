@@ -1,6 +1,6 @@
 .PHONY: help install lint typecheck test docs check up down logs
 
-PY_PACKAGES := backend agent worker demo-site
+PY_PACKAGES := db backend agent worker demo-site
 VENV := .venv
 BIN := $(VENV)/bin
 

@@ -119,6 +119,13 @@ make install     # venv, all Python packages (editable), npm deps, git hooks
 make check       # lint + type-check + all tests with coverage gates (same as CI)
 ```
 
+The database tests need PostgreSQL. Start it, and apply the migrations for local runs:
+
+```bash
+docker compose up -d postgres redis   # set POSTGRES_PORT=5433 in .env if 5432 is taken
+DATABASE_URL=postgresql+asyncpg://bughunter:change-me@localhost:5432/bughunter .venv/bin/bughunter-db upgrade
+```
+
 Run the services individually:
 
 ```bash
@@ -130,7 +137,8 @@ cd frontend && npm run dev                                          # :3000
 ## Repository layout
 
 ```
-backend/    FastAPI app (API routes, DB models, services)       → package bughunter_api
+backend/    FastAPI app (API routes, services)                  → package bughunter_api
+db/         Database models, sessions, Alembic migrations       → package bughunter_db
 agent/      AI agent loop, bug detectors, LLM providers         → package bughunter_agent
 worker/     ARQ background job runner                           → package bughunter_worker
 frontend/   Next.js dashboard (App Router, TypeScript, Tailwind)

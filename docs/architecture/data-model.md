@@ -132,7 +132,7 @@ erDiagram
 | base_url | text | NOT NULL, CHECK `^https?://` | Defines the target domain for the domain lock |
 | description | text | NULL | |
 | consent_confirmed_at | timestamptz | NULL | NULL = no consent; runs are refused (FR-6). Reset when base_url changes |
-| consent_confirmed_by | uuid | FK → users, NULL | Audit: who confirmed |
+| consent_confirmed_by | uuid | FK → users ON DELETE SET NULL, NULL | Audit: who confirmed. SET NULL so deleting that user is never blocked |
 | created_at, updated_at | timestamptz | NOT NULL | |
 
 ### project_credentials
@@ -216,4 +216,5 @@ erDiagram
 - **Statistics** (`steps_count`, `llm_calls`, …) are updated by the single worker that owns the
   run, so there are no concurrent writers.
 - **Indexes:** `projects(owner_id)`, `test_runs(project_id, created_at DESC)`,
-  `steps(run_id, idx)`, `bugs(run_id, severity)`, `bugs(fingerprint)`, `run_events(run_id, seq)`.
+  `steps(run_id, idx)`, `bugs(run_id, severity)`, `bugs(fingerprint)`, `screenshots(run_id)`,
+  `run_events(run_id, seq)`.
