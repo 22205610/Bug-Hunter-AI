@@ -27,7 +27,7 @@ from bughunter_agent.models import (
     TypeAction,
     Viewport,
 )
-from bughunter_agent.planner import Decision, Planner
+from bughunter_agent.planner import MAX_OUTPUT_TOKENS, Decision, Planner
 from tests.helpers import examples
 
 BASE = "http://shop.test"
@@ -478,3 +478,13 @@ async def test_the_step_prompt_reminds_of_unsubmitted_forms() -> None:
         unsubmitted={"f-1": ["Name"]},
     )
     assert "Typed but NOT submitted yet: Name." in llm.requests[0].messages[0].text
+
+
+async def test_a_reply_cut_off_at_the_output_limit_is_repaired() -> None:
+    # a runaway answer stopped by MAX_OUTPUT_TOKENS: unfinished JSON
+    cut_off = '{"type": "click", "element_id": "e-000002", "reasoning": "' + "again and " * 200
+    llm = ScriptedProvider([cut_off, {"reasoning": "r", "type": "click", "element_id": "e-000002"}])
+    d = await decide(planner(llm))
+    assert isinstance(d.action, ClickAction)
+    assert (d.llm_calls, d.invalid_outputs, d.used_fallback) == (2, 1, False)
+    assert {r.max_output_tokens for r in llm.requests} == {MAX_OUTPUT_TOKENS}

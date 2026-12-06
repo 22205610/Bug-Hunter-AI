@@ -92,6 +92,7 @@ class Planner:
                     messages=tuple(messages),
                     json_schema=self._schema,
                     temperature=self.temperature,
+                    max_output_tokens=MAX_OUTPUT_TOKENS,
                 )
             )
             decision.llm_calls += 1
@@ -143,6 +144,7 @@ class Planner:
         return BackAction(reasoning="Fallback: nothing new here, go back.")
 
 
+MAX_OUTPUT_TOKENS = 512  # one action; stops a runaway answer (LLMRequest)
 REPEAT_WINDOW = 3
 
 

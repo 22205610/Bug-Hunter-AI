@@ -1,6 +1,7 @@
 """LLM providers (mocked HTTP) and the resilience chain (fake clock), FR-17 and FR-18."""
 
 import base64
+import dataclasses
 import json
 from collections.abc import Callable
 from typing import Any
@@ -328,3 +329,38 @@ async def test_all_providers_failing_raises_chain_error() -> None:
 def test_chain_needs_a_provider() -> None:
     with pytest.raises(ValueError, match="at least one"):
         ProviderChain([])
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (
+            httpx.Response(500, json={"error": "model runner stopped"}),
+            "HTTP 500: model runner stopped",
+        ),
+        (httpx.Response(503, text="overloaded"), "HTTP 503: overloaded"),
+        (httpx.Response(502), "HTTP 502"),
+    ],
+)
+async def test_a_server_error_keeps_its_reason(response: httpx.Response, expected: str) -> None:
+    provider = GeminiProvider("k", client=client(lambda _: response))
+    with pytest.raises(ProviderUnavailableError) as info:
+        await provider.complete(REQUEST)
+    assert str(info.value).endswith(expected)
+
+
+async def test_an_output_limit_goes_to_ollama_but_not_to_gemini() -> None:
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": "{}"}})
+
+    limited = dataclasses.replace(REQUEST, max_output_tokens=512)
+    await OllamaProvider("http://o.test", "m", client=client(handler)).complete(limited)
+    assert bodies[0]["options"] == {"temperature": 0.2, "num_predict": 512}
+    gemini = GeminiProvider("k", client=client(handler)).build_body(limited)
+    assert gemini["generationConfig"] == {
+        "temperature": 0.2,
+        "responseMimeType": "application/json",
+    }  # thinking tokens count against Gemini's limit: not passed on until measured

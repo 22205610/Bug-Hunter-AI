@@ -48,6 +48,8 @@ class OllamaProvider:
             "keep_alive": self._keep_alive,
             "options": {"temperature": request.temperature},
         }
+        if request.max_output_tokens is not None:
+            body["options"]["num_predict"] = request.max_output_tokens
         if request.json_schema is not None:
             body["format"] = request.json_schema
         return body

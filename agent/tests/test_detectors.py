@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from bughunter_agent import detectors
+from bughunter_agent import judge as judge_module
 from bughunter_agent.browser.observe import LayoutIssue, Snapshot
 from bughunter_agent.browser.session import ConsoleEntry, Evidence, FailedRequest, ResponseEntry
 from bughunter_agent.detectors.base import (
@@ -668,3 +669,12 @@ async def test_a_crash_is_reported_even_when_the_page_shows_errors() -> None:
     after = form_page((FULL_NAME, None), messages=("Please enter your name.",))
     found = await ValidationDetector().on_step(ctx(evidence, after=after, inputs=(FULL_NAME,)))
     assert "HTTP 500" in found[0].title
+
+
+async def test_the_judge_limits_its_answers_and_survives_a_cut_off_one() -> None:
+    llm = ScriptedProvider(['{"findings": [{"title": "Overlap", "description": "' + "x" * 3000])
+    judge = Judge(llm)
+    found = await VisualDetector().on_step(ctx(after=snapshot(), judge=judge))
+    assert found == []
+    assert judge.stats.invalid_outputs == 1
+    assert llm.requests[0].max_output_tokens == judge_module.MAX_OUTPUT_TOKENS

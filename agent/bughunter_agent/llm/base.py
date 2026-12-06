@@ -20,6 +20,11 @@ class LLMRequest:
     temperature: float = 0.2
     timeout_s: float | None = None  # None: the provider's default
     purpose: str = "plan"  # plan | visual | logic, for statistics
+    # Stops a model that keeps generating (a small local model sometimes repeats itself inside
+    # the JSON until the context is full: 2,192 tokens and 2 min 50 s for one step). Real
+    # answers are short: 99% of 663 measured answers had at most 237 tokens. An answer cut off
+    # at the limit is invalid JSON and goes through the usual repair and fallback.
+    max_output_tokens: int | None = None
 
 
 @dataclass(frozen=True)

@@ -53,6 +53,9 @@ class GeminiProvider:
             contents.append(
                 {"role": "model" if message.role == "assistant" else "user", "parts": parts}
             )
+        # max_output_tokens is not passed on: Gemini 2.5 counts its thinking tokens against
+        # maxOutputTokens, so a limit sized for the answer could cut the answer off. To be
+        # measured with a key before it is used.
         config: dict[str, Any] = {"temperature": request.temperature}
         if request.json_schema is not None:
             # JSON mode; the schema itself is in the prompt and enforced by our validator, which

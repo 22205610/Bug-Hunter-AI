@@ -310,6 +310,14 @@ flowchart LR
 - A circuit breaker skips a provider for 60 s after it fails 3 calls in a row, so a dead Gemini
   quota does not cost 7 s on every step.
 - Every switch is logged and counted in `llm_fallbacks`.
+- Output is capped: 512 tokens for an action, 768 for a judge answer (Ollama `num_predict`).
+  - Why: gemma3:4b sometimes repeated itself inside the JSON until the context was full. One
+    step took 2,192 tokens and 2 min 50 s, so the run timed out and failed. In the same
+    measurements, 99% of 663 real answers had at most 237 tokens.
+  - A cut-off answer is invalid JSON and goes through repair and fallback.
+  - The cap is not passed to Gemini yet: Gemini 2.5 counts thinking tokens against
+    `maxOutputTokens`.
+- A 5xx error keeps the server's error text, so a provider fault can be diagnosed afterwards.
 
 ## 13. Configuration
 
@@ -346,6 +354,15 @@ what the model's choices add.
 A report matches a planted bug when its category is listed, one of its paths matches
 `path_regex` and, when keywords are given, one appears in its title or description. A report
 that matches nothing is a false positive; every report on the clean shop is one.
+
+Runs that fail are handled by when they fail:
+
+- **Before the first step** (no browser, no LLM): the run is retried twice. If it still fails,
+  it is counted as failed and left out of the scores, since it measures the environment.
+- **Part-way:** the run is scored on what it found until then, which can only lower its
+  numbers. It is also counted as failed.
+
+`--rescore DIR` re-applies the current rules to a finished evaluation.
 
 Outputs:
 

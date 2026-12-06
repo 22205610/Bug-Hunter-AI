@@ -37,7 +37,10 @@ async def post_json(
             parse_retry_after(response.headers.get("retry-after")) or _google_retry_delay(response),
         )
     if response.status_code >= 500:
-        raise ProviderUnavailableError(f"{provider}: HTTP {response.status_code}")
+        detail = _error_text(response)  # kept so a server fault can be diagnosed afterwards
+        raise ProviderUnavailableError(
+            f"{provider}: HTTP {response.status_code}" + (f": {detail}" if detail else "")
+        )
     if response.status_code >= 400:
         raise NonRetryableError(f"{provider}: HTTP {response.status_code}: {_error_text(response)}")
     try:

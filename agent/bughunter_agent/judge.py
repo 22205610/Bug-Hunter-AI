@@ -15,6 +15,7 @@ from bughunter_agent.llm.base import LLMProvider, LLMRequest, Message
 from bughunter_agent.prompts import short, template
 
 SYSTEM = "You are a meticulous QA reviewer. You report only clear, real defects."
+MAX_OUTPUT_TOKENS = 768  # room for several findings; stops a runaway answer (LLMRequest)
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class Judge:
                 json_schema=self._schema,
                 temperature=0.0,
                 purpose=purpose,
+                max_output_tokens=MAX_OUTPUT_TOKENS,
             )
         )
         try:
