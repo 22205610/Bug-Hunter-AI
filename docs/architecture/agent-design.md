@@ -158,6 +158,7 @@ You are an expert exploratory QA tester. Your goal is to find bugs on the websit
 Explore systematically: visit every page and every form; on forms, try the edge-case inputs below;
 avoid repeating actions that are already in the history.
 {focus_instruction}
+{login_instruction}   (only when the project has a saved login, ADR 0017)
 Rules:
 - Only use element IDs from the current observation.
 - Stay on {origin}. Never submit payment forms. Never use: {deny_list}.
@@ -168,6 +169,8 @@ Reply with exactly one JSON object matching this schema, and nothing else: {acti
 
 **Step prompt:** current observation JSON, the screenshot (image part), the last 8 steps as a
 compact list, bugs already found (titles only, to avoid re-reporting), and the steps and time left.
+In a run with a saved login it also reminds the model to sign in, until it has typed
+`{{password}}` (ADR 0017).
 
 **Repair prompt:** `Your previous reply was invalid: {errors}. Reply again with one JSON object
 matching the schema.`
@@ -287,9 +290,17 @@ Two independent layers, so one bug in either layer is not enough to escape (NFR-
 | No downloads or uploads | Not part of the action space | `accept_downloads=False`; file choosers are dismissed |
 | Dialogs | — | `alert`/`confirm`/`prompt` are accepted and logged (they can reveal bugs) |
 | Limits | Step counter, wall clock and cancel token checked before each step | Per-action and navigation timeouts |
+| Saved login (ADR 0017) | `{{password}}` only into a password field, `{{username}}` never into one; only as the whole text, on the target origin, and only if the project has a login | — |
 
 Blocked actions are recorded with outcome `blocked` and the reason, and are shown to the LLM in
 the history so it does not retry them.
+
+**Saved login (FR-5, ADR 0017).** When the project has a saved login, the system prompt tells
+the model to sign in by typing `{{username}}` and `{{password}}`. The executor types the real
+value only at that moment. Every LLM request (`RedactingProvider`), every step, bug and status
+(`RedactingSink`) and every worker log line pass through a redactor that turns the real values
+(typed, URL-encoded or JSON-escaped) back into placeholders, so a page that echoes them does not
+leak them either. The LLM never receives the password.
 
 ## 12. LLM resilience
 
@@ -346,6 +357,7 @@ flowchart LR
 | history_window / max_elements | 8 / 150 | env |
 | deny_list_regex | see §11 | env |
 | PROMPT_VERSION | 1 | code; stored in each run's config |
+| credentials | none | the project's saved login, decrypted by the worker for the run (ADR 0017) |
 
 ## 14. Evaluation
 

@@ -7,11 +7,24 @@ run executes carries it, including the agent library's own lines (same asyncio t
 import json
 import logging
 import sys
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
 run_id_var: ContextVar[str | None] = ContextVar("run_id", default=None)
+# Replaces a run's saved login values in every log line written while the run executes
+# (ADR 0017): an exception message or a URL can carry what a page echoed back.
+redact_var: ContextVar[Callable[[str], str] | None] = ContextVar("redact", default=None)
+
+
+class RedactingFormatter(logging.Formatter):
+    """Redacts the whole formatted line, message and traceback alike."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        redact = redact_var.get()
+        return redact(text) if redact else text
 
 
 class RunIdFilter(logging.Filter):
@@ -33,7 +46,9 @@ class JsonFormatter(logging.Formatter):
             entry["run_id"] = run_id
         if record.exc_info:
             entry["exception"] = self.formatException(record.exc_info)
-        return json.dumps(entry, ensure_ascii=False)
+        text = json.dumps(entry, ensure_ascii=False)
+        redact = redact_var.get()
+        return redact(text) if redact else text
 
 
 OWN_HANDLERS = ("arq",)
@@ -44,7 +59,7 @@ def setup(level: str = "INFO", fmt: str = "json") -> None:
     """Configure the root logger once (the worker's on_startup calls this)."""
     handler = logging.StreamHandler(sys.stdout)
     handler.addFilter(RunIdFilter())
-    handler.setFormatter(JsonFormatter() if fmt == "json" else logging.Formatter(TEXT_FORMAT))
+    handler.setFormatter(JsonFormatter() if fmt == "json" else RedactingFormatter(TEXT_FORMAT))
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level.upper())

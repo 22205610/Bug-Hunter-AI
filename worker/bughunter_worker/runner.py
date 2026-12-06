@@ -27,15 +27,17 @@ from redis.asyncio import Redis
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from bughunter_agent.credentials import Credentials
 from bughunter_agent.llm.base import LLMProvider
 from bughunter_agent.loop import AgentLoop, RunConfig, RunResult
 from bughunter_agent.models import BugCategory
 from bughunter_agent.providers import ConfigError, LLMSettings, build_chain
-from bughunter_db import Project, TestRun
+from bughunter_db import Project, ProjectCredentials, TestRun
+from bughunter_db.crypto import CredentialCipher, DecryptionError, InvalidKeyError
 from bughunter_db.enums import RunStatus
 from bughunter_db.runs import cancel_key, finish, heartbeat_key, last_seq, publish_all
 from bughunter_worker.config import WorkerConfig
-from bughunter_worker.logs import run_id_var
+from bughunter_worker.logs import redact_var, run_id_var
 from bughunter_worker.sink import DbEventSink
 
 log = logging.getLogger(__name__)
@@ -86,7 +88,9 @@ class RedisCancel:
         return self.seen
 
 
-def agent_config(base_url: str, stored: Mapping[str, Any]) -> RunConfig:
+def agent_config(
+    base_url: str, stored: Mapping[str, Any], credentials: Credentials | None = None
+) -> RunConfig:
     """The agent's settings from the run's stored API config (openapi RunConfig)."""
     detectors = stored.get("detectors")
     return RunConfig(
@@ -95,7 +99,13 @@ def agent_config(base_url: str, stored: Mapping[str, Any]) -> RunConfig:
         max_duration_s=float(stored.get("max_duration_s", 300)),
         detectors=tuple(BugCategory(d) for d in detectors) if detectors else RunConfig.detectors,
         focus=stored.get("focus") or None,
+        credentials=credentials,
     )
+
+
+class LoginUnavailableError(Exception):
+    """The project has a saved login the worker cannot decrypt. The message names the cause,
+    never a key or a value."""
 
 
 @dataclass
@@ -142,15 +152,24 @@ class Execution:
             await self.d.redis.delete(heartbeat_key(self.run_id))
             log.info("run is no longer queued; skipped")
             return "skipped"
-        base_url, stored = claimed
+        project_id, base_url, stored = claimed
         log.info("run started on %s", base_url)
         llm: LLM | None = None
+        redacting = None
         try:
+            try:
+                credentials = await self._credentials(project_id)
+            except LoginUnavailableError as exc:
+                return await self._finish(RunStatus.FAILED, f"saved site login: {exc}")
+            if credentials is not None:
+                # Before anything else runs: every later log line of this run is redacted.
+                redacting = redact_var.set(credentials.redact)
+                log.info("run uses the project's saved site login")
             try:
                 llm = self.d.llm_factory(str(stored.get("llm_provider", "gemini")))
             except ConfigError as exc:
                 return await self._finish(RunStatus.FAILED, f"LLM configuration: {exc}")
-            config = agent_config(base_url, stored)
+            config = agent_config(base_url, stored, credentials)
             sink = await self._sink()
             loop = AgentLoop(
                 config, llm.provider, sink=sink, cancel=RedisCancel(self.d.redis, self.run_id)
@@ -170,6 +189,8 @@ class Execution:
                 with contextlib.suppress(Exception):
                     await llm.close()
             await self._cleanup()
+            if redacting is not None:
+                redact_var.reset(redacting)
 
     async def _supervise(self, loop: AgentLoop, config: RunConfig) -> tuple[RunStatus, str | None]:
         task = asyncio.create_task(loop.run(), name=f"run:{self.run_id}")
@@ -229,7 +250,27 @@ class Execution:
             self.stop_reason = (RunStatus.TIMED_OUT, f"reached the time limit of {limit_s:g} s")
             task.cancel()
 
-    async def _claim(self) -> tuple[str, dict[str, Any]] | None:
+    async def _credentials(self, project_id: uuid.UUID) -> Credentials | None:
+        """The project's saved site login, decrypted for this run only (never stored)."""
+        async with self.d.sessions() as session:
+            row = await session.get(ProjectCredentials, project_id)
+        if row is None:
+            return None
+        key = self.d.config.credentials_key
+        if key is None:
+            raise LoginUnavailableError("CREDENTIALS_KEY is not set on the worker")
+        try:
+            cipher = CredentialCipher(key.get_secret_value())
+            return Credentials(cipher.decrypt(row.username_enc), cipher.decrypt(row.password_enc))
+        except InvalidKeyError as exc:
+            raise LoginUnavailableError("CREDENTIALS_KEY on the worker is not valid") from exc
+        except DecryptionError as exc:
+            raise LoginUnavailableError(
+                "it cannot be decrypted with the worker's CREDENTIALS_KEY (it must match the "
+                "backend's key)"
+            ) from exc
+
+    async def _claim(self) -> tuple[uuid.UUID, str, dict[str, Any]] | None:
         async with self.d.sessions() as session:
             row = (
                 await session.execute(
@@ -243,7 +284,7 @@ class Execution:
                 return None
             base_url = await session.scalar(select(Project.base_url).where(Project.id == row[0]))
             await session.commit()
-        return str(base_url), dict(row[1])
+        return row[0], str(base_url), dict(row[1])
 
     async def _sink(self) -> DbEventSink:
         async with self.d.sessions() as session:

@@ -53,7 +53,7 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-2 | Log in and out securely | Story | Must | 3 | S4 | In progress (API done) | FR-2, NFR-9 |
 | US-3 | Keep my data isolated | Story | Must | 2 | S4 | In progress (API done) | FR-3 |
 | US-4 | Manage projects | Story | Must | 3 | S4 | In progress (API done) | FR-4 |
-| US-5 | Store test credentials safely | Story | Should | 3 | S4 | In progress (API done) | FR-5, NFR-8 |
+| US-5 | Store test credentials safely | Story | Should | 3 | S4 | In progress (API and agent login done) | FR-5, NFR-8 |
 | US-6 | Confirm permission to test | Story | Must | 2 | S4 | In progress (API done) | FR-6, NFR-11 |
 | US-7 | Configure a run | Story | Must | 3 | S4 | In progress (API done) | FR-7, NFR-18, NFR-20 |
 | US-8 | Start a run in the background | Story | Must | 5 | S4 | In progress (API and worker done) | FR-8, FR-10, NFR-2 |

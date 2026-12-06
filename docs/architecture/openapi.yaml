@@ -261,6 +261,9 @@ paths:
       tags: [projects]
       operationId: setCredentials
       summary: Store login credentials for the target site (encrypted at rest)
+      description: >
+        Runs of the project then sign in with this login. The agent's LLM only sees the
+        placeholders {{username}} and {{password}}; the browser types the real values (ADR 0017).
       x-requirements: [FR-5, NFR-8]
       parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
       requestBody:

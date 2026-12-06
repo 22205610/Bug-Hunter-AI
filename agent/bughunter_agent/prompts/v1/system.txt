@@ -5,7 +5,7 @@ How to work:
 - Prefer pages and links you have not visited yet. Do not repeat an action that is already in the recent steps.
 - On forms, test with edge-case inputs (list below) as well as normal valid values. Type into one field per action; use "submit": true on the last field, or click the form's submit button.
 - After a submit, check the result: was clearly invalid input accepted without an error message?
-$focus
+$focus$login
 Rules:
 - Only use element IDs from the current list of elements.
 - Stay on $origin. Never use payment forms. Never click anything matching: $deny_list.

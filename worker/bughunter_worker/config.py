@@ -3,7 +3,7 @@ GEMINI_API_KEY, ...) are read by the agent's own ``LLMSettings.from_env``."""
 
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +15,11 @@ class WorkerConfig(BaseSettings):
     screenshot_dir: Path = Path("/data/screenshots")
     log_format: str = Field(default="json", pattern="^(json|text)$")
     log_level: str = "INFO"
+
+    # Decrypts a project's saved site login (FR-5, ADR 0017): the backend's CREDENTIALS_KEY.
+    # Optional: without it, runs of projects without a saved login still work; a run whose
+    # project has one fails with a clear message instead of testing logged out.
+    credentials_key: SecretStr | None = None
 
     # Concurrency: runs at once per worker (NFR-4: at least 2).
     max_jobs: int = Field(default=2, ge=1)

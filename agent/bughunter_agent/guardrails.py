@@ -8,6 +8,7 @@ import re
 from urllib.parse import urljoin, urlparse
 
 from bughunter_agent.actions import origin_of
+from bughunter_agent.credentials import PASSWORD, PLACEHOLDERS, USERNAME, has_placeholder
 from bughunter_agent.models import (
     Action,
     ClickAction,
@@ -21,9 +22,16 @@ DEFAULT_DENY_LIST = r"delete account|remove account|close account|unsubscribe|lo
 
 
 class Guard:
-    def __init__(self, base_url: str, deny_list_regex: str = DEFAULT_DENY_LIST) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        deny_list_regex: str = DEFAULT_DENY_LIST,
+        *,
+        login: bool = False,
+    ) -> None:
         self.origin = origin_of(base_url)
         self.deny = re.compile(deny_list_regex, re.IGNORECASE) if deny_list_regex else None
+        self.login = login  # a saved test account exists, so the placeholders may be typed
 
     def check(self, action: Action, observation: Observation) -> str | None:
         """Return why the action is blocked, or ``None`` if it may run."""
@@ -41,6 +49,25 @@ class Guard:
             return f"'{element.label}' is in a payment form"
         if isinstance(action, ClickAction) and element.href:
             return self._outside(element.href)
+        if isinstance(action, TypeAction) and has_placeholder(action.text):
+            return self._login_field(action.text, element.type, observation.url)
+        return None
+
+    def _login_field(self, text: str, input_type: str | None, page_url: str) -> str | None:
+        """Where the saved login may go (ADR 0017): the password only into a password field,
+        the username only into a field that shows what is typed, both only on the target
+        site, and only as the whole text, so the value is never mixed into other input."""
+        if not self.login:
+            return "this project has no saved login"
+        if text not in PLACEHOLDERS:
+            return f"type {USERNAME} or {PASSWORD} as the whole text, nothing else"
+        if origin_of(page_url) != self.origin:
+            return f"the saved login is only typed on {self.origin}"
+        is_password_field = (input_type or "").lower() == "password"
+        if text == PASSWORD and not is_password_field:
+            return f"{PASSWORD} is only typed into a password field"
+        if text == USERNAME and is_password_field:
+            return f"{USERNAME} is not typed into a password field"
         return None
 
     def _outside(self, url: str) -> str | None:

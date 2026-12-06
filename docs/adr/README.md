@@ -21,3 +21,4 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0014](0014-shared-database-package.md) | A shared database package, migrated by the backend at start-up | Accepted |
 | [0015](0015-server-side-sessions-in-redis.md) | Server-side sessions in Redis, with refresh-token rotation | Accepted |
 | [0016](0016-pdf-reports-with-weasyprint.md) | PDF reports rendered in the API with WeasyPrint, from the HTML report | Accepted |
+| [0017](0017-login-with-placeholders.md) | The agent logs in with placeholders; the password never reaches the LLM | Accepted |

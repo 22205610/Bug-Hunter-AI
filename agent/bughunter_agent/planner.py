@@ -52,6 +52,7 @@ class Planner:
         history_window: int = 8,
         focus: str | None = None,
         deny_list: str = "",
+        login: bool = False,
     ) -> None:
         self.llm = llm
         self.base_url = base_url
@@ -60,7 +61,7 @@ class Planner:
         self.max_repairs = max_repairs
         self.temperature = temperature
         self.history_window = history_window
-        self.system = prompts.system_prompt(base_url, deny_list, focus)
+        self.system = prompts.system_prompt(base_url, deny_list, focus, login=login)
         self._schema = decoding_schema()
 
     async def decide(
@@ -72,6 +73,7 @@ class Planner:
         bug_titles: Sequence[str],
         seconds_left: float,
         unsubmitted: Mapping[str | None, Sequence[str]] | None = None,
+        sign_in: bool = False,
     ) -> Decision:
         observation = snapshot.observation
         text = prompts.step_prompt(
@@ -82,6 +84,7 @@ class Planner:
             visited=visited,
             bug_titles=bug_titles,
             unsubmitted=unsubmitted,
+            sign_in=sign_in,
         )
         messages: list[Message] = [Message("user", text, (snapshot.screenshot,))]
         decision = Decision(action=BackAction(reasoning="placeholder"))

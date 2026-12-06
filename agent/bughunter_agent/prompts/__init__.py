@@ -7,6 +7,7 @@ from importlib.resources import files
 from string import Template
 from urllib.parse import urlparse
 
+from bughunter_agent.credentials import PASSWORD, USERNAME
 from bughunter_agent.models import (
     Action,
     BackAction,
@@ -30,13 +31,33 @@ def template(name: str, version: str = PROMPT_VERSION) -> Template:
     return Template(path.read_text(encoding="utf-8"))
 
 
-def system_prompt(base_url: str, deny_list: str, focus: str | None = None) -> str:
+LOGIN = (
+    f"- This site has a saved test account. To sign in, type exactly {USERNAME} into the "
+    f"username or email field and {PASSWORD} into the password field (the browser fills in "
+    "the real values), then submit. Never type them anywhere else. Sign in early, then also "
+    "test the pages that need an account.\n"
+)
+
+
+# Repeated in every step prompt until the agent has typed the password: told only once, in the
+# system prompt, a model (Gemini in the step 5b end-to-end run) explored and finished without
+# ever signing in.
+SIGN_IN_REMINDER = (
+    "Not signed in yet: this site has a saved test account. Find the sign-in or log-in page "
+    f"and sign in now with {USERNAME} and {PASSWORD}, then test the pages that need an account."
+)
+
+
+def system_prompt(
+    base_url: str, deny_list: str, focus: str | None = None, *, login: bool = False
+) -> str:
     parsed = urlparse(base_url)
     return template("system").substitute(
         base_url=base_url,
         origin=f"{parsed.scheme}://{parsed.netloc}",
         deny_list=deny_list or "(nothing)",
         focus=f"- Focus: {focus}\n" if focus else "",
+        login=LOGIN if login else "",
         catalogue=template("catalogue").template.strip(),
     )
 
@@ -113,6 +134,7 @@ def step_prompt(
     visited: Sequence[str],
     bug_titles: Sequence[str],
     unsubmitted: Mapping[str | None, Sequence[str]] | None = None,
+    sign_in: bool = False,
 ) -> str:
     visited_paths = {path_of(u) for u in visited}
     unvisited = [
@@ -134,7 +156,14 @@ def step_prompt(
         title=observation.title,
         messages=messages,
         elements="\n".join(element_line(e, observation) for e in observation.elements) or "(none)",
-        pending=pending_line(observation, unsubmitted or {}),
+        pending="\n".join(
+            line
+            for line in (
+                SIGN_IN_REMINDER if sign_in else "",
+                pending_line(observation, unsubmitted or {}),
+            )
+            if line
+        ),
         unvisited=", ".join(dict.fromkeys(unvisited)) or "(none)",
         visited=", ".join(sorted(visited_paths)) or "(none)",
         history="\n".join(history_line(s) for s in history) or "(none yet)",

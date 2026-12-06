@@ -21,6 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="Pebble & Pine", version=__version__, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.settings = settings
+    app.state.sessions = {}  # session token -> signed-in account
     app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
     app.include_router(pages.router)
     app.include_router(api.router)

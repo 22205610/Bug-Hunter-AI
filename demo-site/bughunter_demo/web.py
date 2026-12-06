@@ -1,6 +1,7 @@
 """Shared helpers for routes: templates, the bug switch and planted delays."""
 
 import asyncio
+import hmac
 import re
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,27 @@ async def planted_delay(request: Request, bug_id: str) -> None:
         await asyncio.sleep(PLANTED_DELAYS[bug_id] * settings_of(request).demo_slow_scale)
 
 
+SESSION_COOKIE = "pp_session"
+
+
+def current_user(request: Request) -> str | None:
+    """The signed-in account, from the session cookie (sessions live in memory)."""
+    token = request.cookies.get(SESSION_COOKIE)
+    sessions: dict[str, str] = request.app.state.sessions
+    return sessions.get(token) if token else None
+
+
+def login_matches(request: Request, username: str, password: str) -> bool:
+    settings = settings_of(request)
+    if settings.demo_password is None:
+        return False
+    same_user = hmac.compare_digest(username.strip().encode(), settings.demo_username.encode())
+    same_password = hmac.compare_digest(
+        password.encode(), settings.demo_password.get_secret_value().encode()
+    )
+    return same_user and same_password
+
+
 def current_cart(request: Request) -> dict[int, int]:
     return parse_cart(request.cookies.get(CART_COOKIE, ""))
 
@@ -40,6 +62,7 @@ def _globals(request: Request) -> dict[str, Any]:
     return {
         "bug": enabled.__contains__,
         "cart_count": sum(current_cart(request).values()),
+        "user": current_user(request),
         "money": format_money,
     }
 

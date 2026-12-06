@@ -1,5 +1,6 @@
 """HTML pages. Planted behaviour is always guarded by ``is_on(request, "<ID>")``."""
 
+import secrets
 from itertools import count
 from typing import Annotated
 
@@ -17,7 +18,16 @@ from bughunter_demo.catalog import (
     search,
     serialize_cart,
 )
-from bughunter_demo.web import current_cart, is_on, planted_delay, render, valid_email
+from bughunter_demo.web import (
+    SESSION_COOKIE,
+    current_cart,
+    current_user,
+    is_on,
+    login_matches,
+    planted_delay,
+    render,
+    valid_email,
+)
 
 router = APIRouter()
 _order_numbers = count(1001)
@@ -242,6 +252,49 @@ async def signup_submit(
     if errors:
         return render(request, "signup.html", errors=errors, form={"name": name, "email": email})
     return render(request, "welcome.html", name=name.strip(), email=email.strip())
+
+
+@router.get("/login", response_class=HTMLResponse)
+async def login(request: Request) -> Response:
+    if current_user(request):
+        return _redirect("/account")
+    return render(request, "login.html", error=None, username="")
+
+
+@router.post("/login", response_class=HTMLResponse)
+async def login_submit(
+    request: Request,
+    username: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+) -> Response:
+    if not login_matches(request, username, password):
+        # The e-mail is shown again, as real sites do; the password never is.
+        return render(
+            request, "login.html", error="Wrong email or password.", username=username.strip()
+        )
+    token = secrets.token_urlsafe(24)
+    request.app.state.sessions[token] = username.strip()
+    response = _redirect("/account")
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
+    return response
+
+
+@router.get("/account", response_class=HTMLResponse)
+async def account(request: Request) -> Response:
+    user = current_user(request)
+    if user is None:
+        return _redirect("/login")
+    return render(request, "account.html", user=user)
+
+
+@router.post("/logout")
+async def logout(request: Request) -> Response:
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        request.app.state.sessions.pop(token, None)
+    response = _redirect("/")
+    response.delete_cookie(SESSION_COOKIE)
+    return response
 
 
 @router.get("/healthz")

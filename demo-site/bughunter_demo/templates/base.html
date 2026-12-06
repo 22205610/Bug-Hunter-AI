@@ -15,7 +15,8 @@
         <a href="/products">Products</a>
         <a href="/deals">Deals</a>
         <a href="/account/orders">Orders</a>
-        <a href="/signup">Sign up</a>
+        {% if user %}<a href="/account">Account</a>{% else %}<a href="/signup">Sign up</a>
+        <a href="/login">Sign in</a>{% endif %}
         <a href="/cart">Cart ({{ cart_count }})</a>
       </nav>
       <form class="search-form" action="/search" method="get" role="search">

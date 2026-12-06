@@ -12,6 +12,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from bughunter_agent.browser.observe import observe
 from bughunter_agent.browser.session import BrowserSession
+from bughunter_agent.credentials import Credentials
 from bughunter_agent.models import (
     Action,
     BackAction,
@@ -59,12 +60,19 @@ async def _measure_load(page: Page) -> float | None:
     return None
 
 
-async def execute(session: BrowserSession, action: Action, step: int) -> ActResult:
+async def execute(
+    session: BrowserSession,
+    action: Action,
+    step: int,
+    credentials: Credentials | None = None,
+) -> ActResult:
+    """Run *action*. With *credentials*, a typed ``{{username}}``/``{{password}}`` becomes the
+    real value here and nowhere else (ADR 0017); the guard has already checked the field."""
     page = session.page
     cfg = session.config
     start = time.perf_counter()
     try:
-        await _run(page, action, step, cfg.navigation_timeout_ms)
+        await _run(page, action, step, cfg.navigation_timeout_ms, credentials)
         if session.evidence.navigated:
             try:
                 await page.wait_for_load_state("load", timeout=cfg.navigation_timeout_ms)
@@ -77,19 +85,25 @@ async def execute(session: BrowserSession, action: Action, step: int) -> ActResu
     except PlaywrightTimeoutError as exc:
         if isinstance(action, NavigateAction | BackAction) or session.evidence.navigated:
             session.evidence.navigation_timeout = True
-        outcome, error = StepOutcome.FAILED, _first_line(exc)
+        outcome, error = StepOutcome.FAILED, _first_line(exc, credentials)
     except (PlaywrightError, ElementGoneError) as exc:
-        outcome, error = StepOutcome.FAILED, _first_line(exc)
+        outcome, error = StepOutcome.FAILED, _first_line(exc, credentials)
     return ActResult(outcome, error, int((time.perf_counter() - start) * 1000))
 
 
-async def _run(page: Page, action: Action, step: int, nav_timeout: int) -> None:
+async def _run(
+    page: Page,
+    action: Action,
+    step: int,
+    nav_timeout: int,
+    credentials: Credentials | None = None,
+) -> None:
     match action:
         case ClickAction():
             await (await _locate(page, action.element_id, step)).click()
         case TypeAction():
             locator = await _locate(page, action.element_id, step)
-            await locator.fill(action.text)
+            await locator.fill(credentials.resolve(action.text) if credentials else action.text)
             if action.submit:
                 await locator.press("Enter")
         case SelectAction():
@@ -106,5 +120,10 @@ async def _run(page: Page, action: Action, step: int, nav_timeout: int) -> None:
             pass
 
 
-def _first_line(exc: BaseException) -> str:
-    return (str(exc).strip().splitlines() or [type(exc).__name__])[0][:300]
+def _first_line(exc: BaseException, credentials: Credentials | None = None) -> str:
+    # Playwright's message can quote what was typed: redact before cutting to length, so a
+    # value is never cut in half and left unrecognised.
+    text = str(exc).strip()
+    if credentials is not None:
+        text = credentials.redact(text)
+    return (text.splitlines() or [type(exc).__name__])[0][:300]

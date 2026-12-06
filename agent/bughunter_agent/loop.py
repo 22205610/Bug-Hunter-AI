@@ -22,11 +22,13 @@ from bughunter_agent.browser.executor import ActResult, execute
 from bughunter_agent.browser.observe import Snapshot, observe
 from bughunter_agent.browser.session import BrowserConfig, BrowserSession, Evidence
 from bughunter_agent.bugs import BugTracker
+from bughunter_agent.credentials import PASSWORD, PLACEHOLDERS, Credentials
 from bughunter_agent.detectors import Detector, DetectorConfig, RunContext, StepContext
 from bughunter_agent.guardrails import DEFAULT_DENY_LIST, Guard
-from bughunter_agent.inputs import TypedInput, classify
+from bughunter_agent.inputs import VALID, TypedInput, classify
 from bughunter_agent.judge import Judge
 from bughunter_agent.llm.base import LLMError, LLMProvider
+from bughunter_agent.llm.redact import RedactingProvider
 from bughunter_agent.models import (
     Action,
     BugCategory,
@@ -44,7 +46,7 @@ from bughunter_agent.models import (
 )
 from bughunter_agent.planner import Decision, Planner
 from bughunter_agent.prompts import PROMPT_VERSION
-from bughunter_agent.sinks import CancelToken, EventSink, MemorySink, NeverCancel
+from bughunter_agent.sinks import CancelToken, EventSink, MemorySink, NeverCancel, RedactingSink
 
 log = logging.getLogger(__name__)
 ALL_CATEGORIES = tuple(BugCategory)
@@ -70,6 +72,8 @@ class RunConfig:
     max_repairs: int = 2
     judge_time_reserve: float = 0.2  # skip judges in the last 20% of the time budget
     prompt_version: str = PROMPT_VERSION
+    # A saved test account for the site (FR-5, ADR 0017). Never printed or compared.
+    credentials: Credentials | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass
@@ -112,8 +116,17 @@ class AgentLoop:
         self.config = config
         self.llm_name = getattr(llm, "name", type(llm).__name__)
         self.sink: EventSink = sink or MemorySink()
+        self.credentials = config.credentials
+        if self.credentials is not None:
+            # From here on nothing reaches the LLM or the sink with the real values in it.
+            redact = self.credentials.redact
+            llm = RedactingProvider(llm, redact)
+            judge_llm = RedactingProvider(judge_llm, redact) if judge_llm else None
+            self.sink = RedactingSink(self.sink, redact)
         self.cancel: CancelToken = cancel or NeverCancel()
-        self.guard = Guard(config.base_url, config.deny_list_regex)
+        self.guard = Guard(
+            config.base_url, config.deny_list_regex, login=self.credentials is not None
+        )
         self.planner = Planner(
             llm,
             config.base_url,
@@ -123,6 +136,7 @@ class AgentLoop:
             history_window=config.history_window,
             focus=config.focus,
             deny_list=config.deny_list_regex,
+            login=self.credentials is not None,
         )
         self.judge = (
             Judge(judge_llm or llm, config.visual_confidence_threshold)
@@ -144,6 +158,7 @@ class AgentLoop:
         # (the header search is form-1 everywhere), so the page is part of the key.
         self.pending_inputs: dict[tuple[str, str | None], list[TypedInput]] = {}
         self.stats = RunStats()
+        self.password_typed = False  # the saved login was used (ADR 0017)
         self._start = 0.0
 
     # ------------------------------------------------------------------ public
@@ -166,6 +181,7 @@ class AgentLoop:
         except PlaywrightError as exc:
             status, message = RunStatus.FAILED, f"browser error: {str(exc).splitlines()[0]}"
         self.stats.duration_s = round(time.monotonic() - self._start, 2)
+        message = self._redact(message) if message else message  # the job stores it
         await self.sink.run_status(status, message)
         return RunResult(
             status=status,
@@ -220,6 +236,7 @@ class AgentLoop:
                             for (page, form), inputs in self.pending_inputs.items()
                             if inputs and page == page_of(snapshot.observation.url)
                         },
+                        sign_in=self.credentials is not None and not self.password_typed,
                     )
                 except LLMError as exc:  # a chain only raises once every provider failed
                     return RunStatus.FAILED, f"no LLM available: {exc}"
@@ -263,13 +280,19 @@ class AgentLoop:
             return before
 
         session.start_step()
-        result = await execute(session, action, index)
+        result = await execute(session, action, index, self.credentials)
         evidence = session.finish_step()
         after, recovered = await self._observe_after(session, index)
         if recovered:
             result = ActResult(StepOutcome.FAILED, recovered, result.duration_ms)
         if result.outcome is StepOutcome.FAILED:
             self.stats.failed_actions += 1
+        if (
+            isinstance(action, TypeAction)
+            and action.text == PASSWORD
+            and result.outcome is StepOutcome.SUCCESS
+        ):
+            self.password_typed = True
         self._track_links(after.observation, evidence)
         submitted = self._track_inputs(action, observation, result.outcome)
         ctx = StepContext(
@@ -296,7 +319,7 @@ class AgentLoop:
                 findings += await detector.on_step(ctx)
             except (LLMError, PlaywrightError, ValueError, KeyError, TypeError) as exc:
                 self.stats.detector_errors += 1
-                log.warning("detector %s failed: %s", detector.name, exc)
+                log.warning("detector %s failed: %s", detector.name, self._redact(str(exc)))
         record = StepRecord(
             index=index,
             url_before=observation.url,
@@ -336,7 +359,9 @@ class AgentLoop:
                 findings += await detector.on_run_end(self.run_ctx)
             except Exception as exc:
                 self.stats.detector_errors += 1
-                log.warning("detector %s failed at run end: %s", detector.name, exc)
+                log.warning(
+                    "detector %s failed at run end: %s", detector.name, self._redact(str(exc))
+                )
         for bug, is_new in self.tracker.add(
             findings, step=len(self.history), history=[], screenshot=None
         ):
@@ -346,6 +371,9 @@ class AgentLoop:
             self.stats.judge_invalid_outputs = self.judge.stats.invalid_outputs
 
     # ------------------------------------------------------------------ helpers
+
+    def _redact(self, text: str) -> str:
+        return self.credentials.redact(text) if self.credentials else text
 
     def _count(self, decision: Decision) -> None:
         self.stats.llm_calls += decision.llm_calls
@@ -394,7 +422,10 @@ class AgentLoop:
                     element_id=element.id,
                     label=element.label,
                     value=action.text,
-                    input_class=classify(action.text, element, pending),
+                    # The saved login is a valid value by definition, not an edge case to judge.
+                    input_class=VALID
+                    if action.text in PLACEHOLDERS
+                    else classify(action.text, element, pending),
                     form_id=element.form_id,
                     input_type=element.type,
                 )

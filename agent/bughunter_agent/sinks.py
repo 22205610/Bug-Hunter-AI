@@ -5,9 +5,10 @@ The worker supplies database/Redis implementations (Phase 5); the CLI and tests 
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
-from bughunter_agent.models import BugRecord, RunStatus, StepRecord
+from bughunter_agent.credentials import Redactor, redact_tree
+from bughunter_agent.models import Action, BugRecord, RunStatus, StepRecord
 
 
 class EventSink(Protocol):
@@ -50,6 +51,42 @@ class MemorySink:
         self.statuses.append((status, message))
         if self.log:
             self.log(f"run {status.value}" + (f": {message}" if message else ""))
+
+
+class RedactingSink:
+    """Passes events on with saved login values replaced by their placeholders (ADR 0017), so
+    no stored step, bug or status holds them, whatever a page echoed back."""
+
+    def __init__(self, inner: EventSink, redact: Redactor) -> None:
+        self.inner = inner
+        self.redact = redact
+
+    def _strings(self, model: Any) -> dict[str, object]:
+        return {k: self.redact(v) for k, v in model if isinstance(v, str)}
+
+    def action(self, action: Action | None) -> Action | None:
+        return action.model_copy(update=self._strings(action)) if action else None
+
+    def step(self, step: StepRecord) -> StepRecord:
+        return step.model_copy(update={**self._strings(step), "action": self.action(step.action)})
+
+    def bug(self, bug: BugRecord) -> BugRecord:
+        return bug.model_copy(
+            update={
+                **self._strings(bug),
+                "evidence": redact_tree(bug.evidence, self.redact),
+                "reproduction_steps": [self.redact(s) for s in bug.reproduction_steps],
+            }
+        )
+
+    async def step_completed(self, step: StepRecord) -> None:
+        await self.inner.step_completed(self.step(step))
+
+    async def bug_found(self, bug: BugRecord, is_new: bool) -> None:
+        await self.inner.bug_found(self.bug(bug), is_new)
+
+    async def run_status(self, status: RunStatus, message: str | None = None) -> None:
+        await self.inner.run_status(status, self.redact(message) if message else message)
 
 
 class NeverCancel:

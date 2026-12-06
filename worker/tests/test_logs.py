@@ -45,7 +45,7 @@ def test_json_line_carries_the_run_id_and_the_exception() -> None:
 
 
 @pytest.mark.parametrize(
-    ("fmt", "formatter"), [("json", logs.JsonFormatter), ("text", logging.Formatter)]
+    ("fmt", "formatter"), [("json", logs.JsonFormatter), ("text", logs.RedactingFormatter)]
 )
 def test_setup_installs_one_handler(fmt: str, formatter: type) -> None:
     root = logging.getLogger()

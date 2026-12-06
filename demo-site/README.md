@@ -20,12 +20,16 @@ uvicorn bughunter_demo.main:app --port 8080
 |---|---|---|
 | `DEMO_BUGS` | `all` | `all`, `none`, or a comma-separated list of IDs, for example `NET-2,VAL-5`. An unknown ID stops the shop from starting. |
 | `DEMO_SLOW_SCALE` | `1.0` | Multiplies the planted delays (the tests use `0.2`). |
+| `DEMO_USERNAME` | `shopper@example.com` | The test account's e-mail. |
+| `DEMO_PASSWORD` | (unset) | The test account's password. Unset, nobody can sign in; no password is part of the code (ADR 0017). |
 
 ## Pages
 
 Home `/`, products `/products`, product `/products/<1–6>`, deals `/deals`, search `/search?q=`,
-cart `/cart`, checkout `/checkout`, orders `/account/orders`, sign-up `/signup`, contact
+cart `/cart`, checkout `/checkout`, orders `/account/orders`, sign-up `/signup`, sign-in
+`/login`, account `/account` (signed in only; otherwise it redirects to `/login`), contact
 `/contact`, about `/about`, shipping `/shipping`. Health check: `/healthz` (not linked).
+Signing in has no planted bug; it is there to test logged-in runs.
 
 ## Planted bugs
 

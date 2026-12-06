@@ -67,6 +67,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+      # Decrypts a project's saved site login for its runs; must match the backend's key.
+      CREDENTIALS_KEY: ${CREDENTIALS_KEY:-YnVnaHVudGVyLWRldi1vbmx5LW5vdC1hLXNlY3JldCE=}  # gitleaks:allow
     extra_hosts:
       - "host.docker.internal:host-gateway"  # reach native Ollama on Linux hosts too
     shm_size: 1gb  # Chromium needs more than Docker's 64 MB default /dev/shm
@@ -84,6 +86,8 @@ services:
     environment:
       DEMO_BUGS: ${DEMO_BUGS:-all}
       DEMO_SLOW_SCALE: ${DEMO_SLOW_SCALE:-1.0}
+      # The test account's password (user shopper@example.com); unset, nobody can sign in.
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     ports:
       - "8080:8080"
 

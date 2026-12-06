@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 import uvicorn
+from pydantic import SecretStr
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -47,11 +48,18 @@ REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/14")
 class LiveServer:
     """The demo shop in a uvicorn thread, on a socket bound up front."""
 
-    def __init__(self, demo_bugs: str = "all", slow_scale: float = 0.1) -> None:
+    def __init__(
+        self, demo_bugs: str = "all", slow_scale: float = 0.1, password: str | None = None
+    ) -> None:
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
         self.port = self.sock.getsockname()[1]
-        app = create_app(Settings(demo_bugs=demo_bugs, demo_slow_scale=slow_scale))
+        settings = Settings(
+            demo_bugs=demo_bugs,
+            demo_slow_scale=slow_scale,
+            demo_password=SecretStr(password) if password else None,
+        )
+        app = create_app(settings)
         self.server = uvicorn.Server(uvicorn.Config(app, log_level="critical"))
         self.error: BaseException | None = None
         self.thread = threading.Thread(target=self._run, daemon=True)

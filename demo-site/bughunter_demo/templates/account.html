@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Your account{% endblock %}
+{% block content %}
+<h1>Your account</h1>
+<p class="signed-in">Signed in as <strong>{{ user }}</strong>.</p>
+<p><a href="/account/orders">See your orders</a></p>
+<form method="post" action="/logout">
+  <button class="btn" type="submit">Sign out</button>
+</form>
+{% endblock %}
