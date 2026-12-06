@@ -3,7 +3,7 @@
 > Enter a URL. An AI agent opens a real browser, explores the site like a human QA tester, and
 > reports the bugs it finds, with screenshots, reproduction steps and severity.
 
-**Status:** Phases 0–3 ✅ · Phase 4 (agent core and `bughunter scan` CLI) in progress. See the [roadmap](#roadmap) and [docs](docs/README.md).
+**Status:** Phases 0–4 ✅ (agent core, `bughunter scan` and `bughunter evaluate`; [evaluation results](docs/evaluation/results.md)) · Phase 5 (backend API and worker) next. See the [roadmap](#roadmap) and [docs](docs/README.md).
 
 ## How it works
 
@@ -168,7 +168,7 @@ may use submitted data (screenshots and page content) to improve their models.
 - [x] Phase 1: Requirements (SRS, user stories, backlog, risks)
 - [x] Phase 2: Architecture and design
 - [x] Phase 3: Demo site with planted bugs
-- [ ] Phase 4: Agent core
+- [x] Phase 4: Agent core
 - [ ] Phase 5: Backend API and worker
 - [ ] Phase 6: Frontend dashboard
 - [ ] Phase 7: QA of our own system
