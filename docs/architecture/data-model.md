@@ -218,3 +218,13 @@ erDiagram
 - **Indexes:** `projects(owner_id)`, `test_runs(project_id, created_at DESC)`,
   `steps(run_id, idx)`, `bugs(run_id, severity)`, `bugs(fingerprint)`, `screenshots(run_id)`,
   `run_events(run_id, seq)`.
+
+## 4. Redis keys
+
+Short-lived state lives in Redis, not PostgreSQL. Every key has a TTL, so nothing piles up.
+
+| Key | Type | TTL | Holds | Written by |
+|---|---|---|---|---|
+| `bh:session:{sid}` | hash | refresh lifetime (7 days), renewed on refresh | `user`, the current refresh-token `jti`, the previous `jti` and when it was replaced | API: login, refresh, logout ([ADR 0015](../adr/0015-server-side-sessions-in-redis.md)) |
+| `bh:login-failures:ip:{ip}` | counter | 60 s from the first failure | Failed logins from one client IP | API: login |
+| `bh:login-failures:email:{sha256}` | counter | 60 s from the first failure | Failed logins for one e-mail (hashed, so the key does not reveal it) | API: login |

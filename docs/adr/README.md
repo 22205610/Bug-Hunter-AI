@@ -7,7 +7,7 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 |---|---|---|
 | [0001](0001-arq-for-background-jobs.md) | ARQ (not Celery) for background jobs | Accepted |
 | [0002](0002-ollama-local-llm-fallback.md) | Ollama as local fallback LLM provider | Accepted |
-| [0003](0003-jwt-in-httponly-cookies.md) | JWT in httpOnly cookies, not localStorage | Accepted (implement in Phase 5) |
+| [0003](0003-jwt-in-httponly-cookies.md) | JWT in httpOnly cookies, not localStorage | Accepted (refined by 0015) |
 | [0004](0004-strict-json-action-schema.md) | Strict JSON action schema with validation and repair | Accepted |
 | [0005](0005-stable-element-ids.md) | Stable, content-derived element IDs | Accepted |
 | [0006](0006-live-events-pubsub-with-replay.md) | Live events via Redis pub/sub with a persisted replay log | Accepted |
@@ -19,3 +19,4 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0012](0012-deterministic-layout-checks.md) | Deterministic layout checks; the LLM visual judge is opt-in | Accepted |
 | [0013](0013-page-evidence-overrules-the-logic-judge.md) | The page's own rejection overrules the logic judge | Accepted |
 | [0014](0014-shared-database-package.md) | A shared database package, migrated by the backend at start-up | Accepted |
+| [0015](0015-server-side-sessions-in-redis.md) | Server-side sessions in Redis, with refresh-token rotation | Accepted |

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from bughunter_db import migrate as cli
 from bughunter_db.migrate import alembic_config
 from bughunter_db.models import Base
-from tests.conftest import migrate, scratch_database
+from bughunter_db.testing import migrate, scratch_database
 
 TABLES = {
     "users",

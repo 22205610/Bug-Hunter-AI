@@ -41,3 +41,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 addopts = "--strict-markers --cov=bughunter_db --cov-report=term-missing --cov-fail-under=70"
+
+[tool.coverage.run]
+# SQLAlchemy's async mode runs code in greenlets; without this coverage misses those lines.
+concurrency = ["greenlet", "thread"]

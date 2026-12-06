@@ -3,11 +3,17 @@ name = "bughunter-api"
 version = "0.1.0"
 description = "Bug Hunter REST/WebSocket API"
 requires-python = ">=3.12"
+# Also needs the shared database package, installed from ./db alongside this one (Makefile,
+# CI, Dockerfile). It is deliberately not listed here: "bughunter-db" is not on PyPI, and a
+# listed name could be resolved from there (dependency confusion).
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
-    "pydantic>=2.9",
+    "pydantic[email]>=2.9",
     "pydantic-settings>=2.6",
+    "argon2-cffi>=23.1",
+    "pyjwt>=2.10",
+    "redis>=5.2",
 ]
 
 [project.optional-dependencies]
@@ -30,5 +36,14 @@ include = ["bughunter_api*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+filterwarnings = [
+    # Raised inside FastAPI's optional telemetry import, not in our code.
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
+]
 addopts = "--cov=bughunter_api --cov-report=term-missing --cov-fail-under=70"
+
+[tool.coverage.run]
+# SQLAlchemy's async mode runs code in greenlets; without this coverage misses those lines.
+concurrency = ["greenlet", "thread"]

@@ -81,6 +81,14 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U bughunter -d bughunter"
           --health-interval 5s --health-timeout 3s --health-retries 10
+      # Backend tests use real Redis for sessions and the login rate limit.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -90,6 +98,9 @@ jobs:
           cache-dependency-path: ${{ matrix.package }}/pyproject.toml
       - name: Install
         run: pip install -e "./${{ matrix.package }}[dev]"
+      - name: Install the shared database package (ADR 0014)
+        if: matrix.package == 'backend'
+        run: pip install -e ./db
       - name: Install the demo shop (agent integration-test target)
         if: matrix.package == 'agent'
         run: pip install -e ./demo-site
@@ -146,6 +157,11 @@ jobs:
       - name: Probe services
         run: |
           curl -fsS http://localhost:8000/api/health
+          # Register, then use the session cookie: the backend reaches PostgreSQL and Redis.
+          curl -fsS -c jar -H 'Content-Type: application/json' \
+            -d '{"email":"ci@example.com","password":"ci-password-123"}' \
+            http://localhost:8000/api/auth/register
+          curl -fsS -b jar http://localhost:8000/api/auth/me | grep -q ci@example.com
           curl -fsS http://localhost:3000/ | grep -q "Bug Hunter"
           curl -fsS http://localhost:8080/healthz
           curl -fsS http://localhost:8080/ | grep -q "Pebble &amp; Pine"

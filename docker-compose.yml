@@ -40,7 +40,7 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       <<: *common-env
-      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-do-not-use-in-production}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     ports:
       - "8000:8000"

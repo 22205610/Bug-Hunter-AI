@@ -95,16 +95,43 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
+  /api/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshSession
+      summary: Renew the session cookies
+      description: |
+        Uses the `refresh_token` cookie (sent only to /api/auth) when the access token has
+        expired. Each refresh replaces the refresh token; presenting a replaced one again ends
+        the session (reuse detection). A request that loses a race with another tab's refresh
+        gets 409 and no cookie changes: retry the original request.
+      security: []
+      x-requirements: [FR-2, NFR-9]
+      parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
+      responses:
+        "200":
+          description: Session renewed; new session cookies set
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SessionCookies" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/auth/logout:
     post:
       tags: [auth]
       operationId: logout
       summary: Log out and clear the session cookies
+      description: Ends the session on the server at once; copies of its tokens stop working.
       x-requirements: [FR-2]
       parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
       responses:
         "204": { description: Logged out }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/auth/me:
     get:
@@ -560,6 +587,11 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
     NotFound:
       description: Does not exist or belongs to another user
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: Missing or invalid CSRF token (it must equal the `csrf_token` cookie and belong to the session)
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
