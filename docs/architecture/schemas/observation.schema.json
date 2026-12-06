@@ -64,6 +64,11 @@
         "options": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 100 } },
         "required": { "type": "boolean" },
         "disabled": { "type": "boolean" },
+        "invalid": {
+          "description": "The browser's validation message when the field breaks its HTML constraints in a form that validates: the browser will not submit that form.",
+          "type": "string",
+          "maxLength": 200
+        },
         "constraints": {
           "description": "HTML validation attributes, useful for boundary testing.",
           "type": "object",

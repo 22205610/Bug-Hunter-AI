@@ -94,6 +94,7 @@ def build_observation(raw: dict[str, Any], step: int, url: str) -> tuple[Observa
                 options=e.get("options"),
                 required=e.get("required"),
                 disabled=e.get("disabled"),
+                invalid=e.get("invalid"),
                 constraints=Constraints(**e["constraints"]) if "constraints" in e else None,
                 form_id=f"form-{form_index + 1}" if form_index is not None else None,
             )

@@ -2,14 +2,60 @@
 
 (a) Deterministic: a 5xx response or a JS error right after submitting an edge-case input.
 (b) LLM: the logic judge says clearly invalid input was accepted without an error message.
+
+The page's own answer beats the judge's: an input counts as rejected, and is neither sent to
+the judge nor blamed by it, when after the submission its field is still on the page and
+either the browser marks it invalid (the browser does not submit such a form) or a visible
+error-like message names the field. A small model reads "Please enter your name" as
+acceptance too often to be trusted with it.
 """
 
+import re
+
+from bughunter_agent.browser.observe import Snapshot
 from bughunter_agent.detectors.base import BaseDetector, StepContext, bounded_llm_severity
 from bughunter_agent.inputs import TypedInput
 from bughunter_agent.models import BugCategory, Finding, Severity
 from bughunter_agent.prompts import path_of, short
 
 CLEARLY_INVALID = {"invalid-email", "negative", "mismatch", "non-numeric", "huge-number", "empty"}
+ERROR_CUE = re.compile(
+    r"\b(please|must|invalid|required|enter|cannot|can't|not|should|error|match|at least"
+    r"|too (?:short|long|large|small|many|few)|only)\b",
+    re.IGNORECASE,
+)
+GENERIC_WORDS = {"your", "the", "and", "for", "with", "enter", "please", "field", "address"}
+
+
+def words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in GENERIC_WORDS}
+
+
+def names_field(message: str, label: str) -> bool:
+    """``message`` mentions the field ``label``: a shared word, or one word the start of the
+    other (``password`` / ``passwords``)."""
+    return any(
+        a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)))
+        for a in words(label)
+        for b in words(message)
+    )
+
+
+def rejection(inp: TypedInput, after: Snapshot) -> str | None:
+    """Why the page shows that ``inp`` was rejected, or ``None`` when it does not."""
+    elements = after.observation.elements
+    field = next((e for e in elements if e.id == inp.element_id), None) or next(
+        (e for e in elements if inp.label and e.label == inp.label and e.form_id == inp.form_id),
+        None,
+    )
+    if field is None:
+        return None  # the form is gone: accepted, or replaced by another page
+    if field.invalid:
+        return f"the browser blocked the submission: {field.invalid}"
+    for message in after.observation.messages or []:
+        if ERROR_CUE.search(message) and names_field(message, inp.label):
+            return f"the page shows: {message}"
+    return None
 
 
 def _signature(inp: TypedInput) -> str:
@@ -29,6 +75,10 @@ class ValidationDetector(BaseDetector):
             return crash
         if ctx.judge is None or not ctx.logic_judge or not ctx.judges_allowed or not ctx.after:
             return []
+        after = ctx.after
+        open_inputs = [i for i in edge if rejection(i, after) is None]
+        if not open_inputs:
+            return []  # every edge case was visibly rejected: nothing for the judge to decide
         status = next(
             (r.status for r in reversed(ctx.evidence.responses) if r.resource_type == "document"),
             None,
@@ -44,7 +94,9 @@ class ValidationDetector(BaseDetector):
         findings = []
         for j in judged:
             text = f"{j.title} {j.description}".lower()
-            blamed = next((i for i in edge if i.label and i.label.lower() in text), edge[0])
+            blamed = next((i for i in edge if i.label and i.label.lower() in text), open_inputs[0])
+            if blamed not in open_inputs:
+                continue  # the judge blames a field the page visibly rejected
             minimum = Severity.MEDIUM if blamed.input_class in CLEARLY_INVALID else Severity.LOW
             findings.append(
                 Finding(

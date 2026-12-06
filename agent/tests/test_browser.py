@@ -434,3 +434,36 @@ async def test_settle_gives_up_on_a_busy_page(session: BrowserSession, shop: str
     await page.goto(shop + "/")
     await page.evaluate("() => { fetch('/deals'); }")  # PERF-1: slow at test speed too
     assert not await session.settle(quiet_ms=100, max_ms=150)
+
+
+# --------------------------------------------------------------------------- validation state
+
+
+async def test_observe_reports_a_field_the_browser_will_not_submit(
+    clean_session: BrowserSession, clean_shop: str
+) -> None:
+    page = clean_session.page
+    await page.goto(clean_shop + "/products/1")
+    await page.fill("#quantity", "-1")
+    await page.press("#quantity", "Enter")  # blocked by min=1: nothing is sent
+    snapshot = await observe(page, 2)
+    quantity = next(e for e in snapshot.observation.elements if e.label == "Quantity")
+    assert quantity.invalid
+    assert "1" in quantity.invalid  # "Value must be greater than or equal to 1."
+    assert page.url == clean_shop + "/products/1"
+
+
+async def test_a_form_without_browser_validation_has_no_invalid_fields(
+    session: BrowserSession, shop: str
+) -> None:
+    page = session.page
+    await page.goto(shop + "/healthz")
+    await page.set_content(
+        "<form novalidate><label>Age <input name=age type=number min=1 value=-5></label>"
+        "<button>Send</button></form>"
+        "<form><label>Code <input name=code required></label><button>Go</button></form>"
+    )
+    snapshot = await observe(page, 1)
+    fields = {e.label: e.invalid for e in snapshot.observation.elements if e.tag == "input"}
+    assert fields["Age"] is None  # novalidate: the browser submits it anyway
+    assert fields["Code"]  # an empty required field: the browser would refuse

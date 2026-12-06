@@ -105,6 +105,10 @@
     }
     if (el.required) out.required = true;
     if (el.disabled) out.disabled = true;
+    // The browser refuses to submit a validating form while a field breaks its constraints.
+    if (el.willValidate && form && !form.noValidate && el.validity && !el.validity.valid) {
+      out.invalid = clean(el.validationMessage, 200) || "invalid";
+    }
     const c = {};
     for (const attr of ["min", "max", "pattern"]) if (el.getAttribute(attr) !== null) c[attr] = el.getAttribute(attr);
     for (const attr of ["minlength", "maxlength"]) {

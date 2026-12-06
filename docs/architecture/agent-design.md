@@ -235,7 +235,7 @@ loop (NFR-12).
 | PerformanceDetector | performance | Navigation timing (`loadEventEnd`), slow responses | Load > 3 s (configurable) or navigation timeout (15 s) | Timeout: **high**; > 2× threshold: **medium**; else **low** |
 | LayoutDetector | visual | In-page checks during Observe (`layout.js`, new page state only) | Broken image; text drawn over unrelated text (> 25% of the smaller box); text cut off by `overflow`/ellipsis; text contrast < 1.3:1 (ADR 0012) | Unreadable text: **high**; broken image, overlap: **medium**; cut off: **low** |
 | VisualDetector (opt-in) | visual | Screenshot (new page/DOM hash only) | LLM finding with confidence ≥ 0.6, only with `visual_judge` on | LLM proposes; capped at **high** |
-| ValidationDetector | validation | Typed inputs + classes, response after submit | (a) 5xx or JS error right after an edge-case submit, or (b) logic judge says invalid input was accepted | (a) **high**; (b) LLM proposes, capped at **high**, at least **medium** if the input was clearly invalid |
+| ValidationDetector | validation | Typed inputs + classes, response after submit | (a) 5xx or JS error right after an edge-case submit, or (b) logic judge says invalid input was accepted, unless the page visibly rejected it: the browser marks the field invalid or an error message names it (ADR 0013) | (a) **high**; (b) LLM proposes, capped at **high**, at least **medium** if the input was clearly invalid |
 
 **Critical** is reserved for deterministic evidence (server error on a page load); LLM-judged
 bugs are never critical, which limits the damage of a hallucinated finding (FR-26).

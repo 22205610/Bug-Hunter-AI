@@ -142,6 +142,7 @@ class Element(Strict):
     options: list[str] | None = None
     required: bool | None = None
     disabled: bool | None = None
+    invalid: str | None = Field(default=None, max_length=200)  # browser validation message
     constraints: Constraints | None = None
     form_id: str | None = None
 

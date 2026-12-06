@@ -24,7 +24,7 @@ from bughunter_agent.detectors.network import (
     severity_for,
 )
 from bughunter_agent.detectors.performance import PerformanceDetector
-from bughunter_agent.detectors.validation import ValidationDetector
+from bughunter_agent.detectors.validation import ValidationDetector, names_field, rejection
 from bughunter_agent.detectors.visual import VisualDetector
 from bughunter_agent.inputs import TypedInput
 from bughunter_agent.judge import Judge
@@ -561,3 +561,110 @@ async def test_judges_can_be_switched_off_separately() -> None:
     logic_off.logic_judge = False
     assert await ValidationDetector().on_step(logic_off) == []
     assert llm.requests == []
+
+
+# ------------------------------------------------- validation: the page's answer beats the judge
+
+FULL_NAME = TypedInput("e-000010", "Full name", "", "empty", "form-2", "text")
+QUANTITY = TypedInput("e-000011", "Quantity", "-1", "negative", "form-2", "number")
+
+
+def form_page(*fields: tuple[TypedInput, str | None], messages: tuple[str, ...] = ()) -> Snapshot:
+    """The form page after a submission: each field with its browser validation message."""
+    observation = Observation(
+        step=2,
+        url=f"{BASE}/checkout",
+        title="Checkout",
+        viewport=Viewport(width=1280, height=800, scroll_y=0, page_height=800),
+        elements=[
+            Element(
+                id=inp.element_id,
+                role="textbox",
+                tag="input",
+                label=inp.label,
+                invalid=invalid,
+                form_id=inp.form_id,
+            )
+            for inp, invalid in fields
+        ],
+        messages=list(messages),
+    )
+    return Snapshot(observation, b"jpeg")
+
+
+@pytest.mark.parametrize(
+    ("message", "label", "expected"),
+    [
+        ("Please enter your name.", "Full name", True),
+        ("Passwords do not match", "Confirm password", True),
+        ("Please enter a valid email address.", "Email address", True),
+        ("Please enter a delivery address.", "Email address", False),  # 'address' is generic
+        ("Please enter your name.", "Quantity", False),
+        ("Thanks!", "Name", False),
+    ],
+)
+def test_a_message_names_a_field(message: str, label: str, expected: bool) -> None:
+    assert names_field(message, label) is expected
+
+
+@pytest.mark.parametrize(
+    ("after", "expected"),
+    [
+        (form_page((QUANTITY, "Value must be greater than or equal to 1.")), "browser blocked"),
+        (form_page((QUANTITY, None), messages=("Quantity must be at least 1",)), "page shows"),
+        (form_page((QUANTITY, None), messages=("Quantity updated to -1",)), None),  # no error cue
+        (form_page((QUANTITY, None), messages=("Please enter your name.",)), None),  # other field
+        (form_page(messages=("Quantity must be at least 1",)), None),  # the form is gone
+    ],
+)
+def test_rejection(after: Snapshot, expected: str | None) -> None:
+    reason = rejection(QUANTITY, after)
+    assert reason is None if expected is None else expected in (reason or "")
+
+
+def test_rejection_finds_a_field_by_label_when_its_id_changed() -> None:
+    moved = TypedInput("e-0000ff", "Quantity", "-1", "negative", "form-2", "number")
+    after = form_page((QUANTITY, "Value must be greater than or equal to 1."))
+    assert rejection(moved, after) is not None
+
+
+async def test_the_judge_is_not_asked_when_the_page_rejected_every_edge_case() -> None:
+    # the buggy shop's checkout: "Empty Full Name Field" was reported against this page
+    llm = ScriptedProvider([judged(item("Empty Full Name Field"))])
+    after = form_page((FULL_NAME, None), messages=("Please enter your name.",))
+    found = await ValidationDetector().on_step(
+        ctx(after=after, judge=Judge(llm), inputs=(FULL_NAME,))
+    )
+    assert found == []
+    assert llm.requests == []
+
+
+async def test_the_judge_is_not_asked_when_the_browser_blocked_the_form() -> None:
+    # the clean shop's quantity field (min=1): "Negative Quantity Input" was reported
+    llm = ScriptedProvider([judged(item("Negative Quantity Input"))])
+    after = form_page((QUANTITY, "Value must be greater than or equal to 1."))
+    found = await ValidationDetector().on_step(
+        ctx(after=after, judge=Judge(llm), inputs=(QUANTITY,))
+    )
+    assert found == []
+    assert llm.requests == []
+
+
+async def test_a_claim_about_a_rejected_field_is_dropped_and_the_others_kept() -> None:
+    email = TypedInput("e-000012", "Email", "not-an-email", "invalid-email", "form-2", "email")
+    llm = ScriptedProvider(
+        [judged(item("Empty Full name accepted"), item("Invalid Email accepted"))]
+    )
+    after = form_page((FULL_NAME, None), (email, None), messages=("Please enter your name.",))
+    found = await ValidationDetector().on_step(
+        ctx(after=after, judge=Judge(llm), inputs=(FULL_NAME, email))
+    )
+    assert [b.signature for b in found] == ["email|invalid-email"]
+    assert len(llm.requests) == 1
+
+
+async def test_a_crash_is_reported_even_when_the_page_shows_errors() -> None:
+    evidence = Evidence(responses=[ResponseEntry(f"{BASE}/checkout", 500, "POST", "document")])
+    after = form_page((FULL_NAME, None), messages=("Please enter your name.",))
+    found = await ValidationDetector().on_step(ctx(evidence, after=after, inputs=(FULL_NAME,)))
+    assert "HTTP 500" in found[0].title
