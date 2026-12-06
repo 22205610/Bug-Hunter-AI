@@ -13,7 +13,8 @@ dependencies = [
     "pydantic-settings>=2.6",
     "argon2-cffi>=23.1",
     "pyjwt>=2.10",
-    "redis>=5.2",
+    # <6: ARQ (the job queue, ADR 0001; the API enqueues runs) requires redis<6.
+    "redis>=5.2,<6",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +25,8 @@ dev = [
     "httpx>=0.27",
     "mypy>=1.13",
     "ruff>=0.8",
+    "pyyaml>=6.0",  # the contract test reads docs/architecture/openapi.yaml
+    "types-PyYAML",
 ]
 
 [build-system]

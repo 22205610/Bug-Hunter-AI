@@ -65,6 +65,7 @@ class SessionStore:
 
     async def user_of(self, session_id: str) -> uuid.UUID | None:
         """The session's user, or ``None`` once it has ended or expired."""
+        # redis-py 5 types hget as "awaitable or value"; the asyncio client always awaits.
         raw = await self.redis.hget(self.key(session_id), "user")  # type: ignore[misc]
         return uuid.UUID(cast(str, raw)) if raw else None
 
