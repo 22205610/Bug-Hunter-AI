@@ -145,3 +145,31 @@ def test_load_dotenv(tmp_path: Path) -> None:
 
 def test_missing_dotenv_is_fine(tmp_path: Path) -> None:
     assert load_dotenv(tmp_path / "nope.env", {}) == {}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("", 14.0), ("30", 30.0), ("0", 0.0), ("14.5", 14.5)],
+)
+def test_gemini_rpm_setting(value: str, expected: float) -> None:
+    env = {"GEMINI_RPM": value} if value else {}
+    assert LLMSettings.from_env(env).gemini_rpm == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "message"), [("fast", "must be a number"), ("0.5", "at least 1")]
+)
+def test_bad_gemini_rpm_is_a_config_error(value: str, message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        LLMSettings.from_env({"GEMINI_RPM": value})
+
+
+def test_the_chain_limits_gemini_unless_told_not_to() -> None:
+    limited, _ = build_chain(LLMSettings(gemini_api_key="k", fallbacks=()))
+    free, _ = build_chain(LLMSettings(gemini_api_key="k", fallbacks=(), gemini_rpm=0))
+    gemini_limited, gemini_free = limited.providers[0], free.providers[0]
+    assert isinstance(gemini_limited, GeminiProvider)
+    assert isinstance(gemini_free, GeminiProvider)
+    assert gemini_limited.limiter is not None
+    assert gemini_limited.limiter.limit == 14
+    assert gemini_free.limiter is None

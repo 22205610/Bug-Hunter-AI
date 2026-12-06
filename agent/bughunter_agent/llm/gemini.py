@@ -12,11 +12,15 @@ from bughunter_agent.llm.base import (
     image_mime,
 )
 from bughunter_agent.llm.http import post_json
+from bughunter_agent.llm.rate import RateLimiter
 
 # gemini-2.5-flash is "no longer available to new users" (HTTP 404, December 2026); this is
 # the replacement Google names. Measured: about 3.7 s per agent step, JSON and images work.
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+# The free tier allows 15 requests per minute per model; one less leaves room for the clocks
+# of client and server not agreeing on where a minute starts. GEMINI_RPM changes it.
+DEFAULT_REQUESTS_PER_MINUTE = 14.0
 
 
 class GeminiProvider:
@@ -28,6 +32,7 @@ class GeminiProvider:
         base_url: str = API_BASE,
         timeout_s: float = 30.0,
         client: httpx.AsyncClient | None = None,
+        requests_per_minute: float | None = DEFAULT_REQUESTS_PER_MINUTE,
     ) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is not set")
@@ -38,6 +43,7 @@ class GeminiProvider:
         self._timeout = timeout_s
         self._client = client or httpx.AsyncClient()
         self._owns_client = client is None
+        self.limiter = RateLimiter(requests_per_minute) if requests_per_minute else None
 
     def build_body(self, request: LLMRequest) -> dict[str, Any]:
         contents = []
@@ -70,6 +76,8 @@ class GeminiProvider:
         }
 
     async def complete(self, request: LLMRequest) -> LLMResponse:
+        if self.limiter is not None:
+            await self.limiter.acquire()
         data, latency = await post_json(
             self._client,
             self._url,

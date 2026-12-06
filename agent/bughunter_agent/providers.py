@@ -21,12 +21,24 @@ class ConfigError(ValueError):
     """The settings cannot produce a usable provider chain."""
 
 
+def requests_per_minute(value: str) -> float:
+    """``GEMINI_RPM``: a number of requests per minute, at least 1, or 0 for no limit."""
+    try:
+        number = float(value)
+    except ValueError:
+        raise ConfigError(f"GEMINI_RPM must be a number, not {value!r}") from None
+    if number != 0 and number < 1:
+        raise ConfigError("GEMINI_RPM must be at least 1, or 0 for no limit")
+    return number
+
+
 @dataclass(frozen=True)
 class LLMSettings:
     provider: str = "gemini"
     fallbacks: tuple[str, ...] = ("ollama",)
     gemini_api_key: str = field(default="", repr=False)
     gemini_model: str = gemini.DEFAULT_MODEL
+    gemini_rpm: float = gemini.DEFAULT_REQUESTS_PER_MINUTE  # 0: no client-side limit
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = ollama.DEFAULT_MODEL
 
@@ -42,6 +54,7 @@ class LLMSettings:
             fallbacks=split_names(env.get("LLM_FALLBACK_PROVIDERS", ",".join(base.fallbacks))),
             gemini_api_key=env.get("GEMINI_API_KEY", "").strip(),
             gemini_model=get("GEMINI_MODEL", base.gemini_model),
+            gemini_rpm=requests_per_minute(get("GEMINI_RPM", str(base.gemini_rpm))),
             ollama_base_url=get("OLLAMA_BASE_URL", base.ollama_base_url),
             ollama_model=get("OLLAMA_MODEL", base.ollama_model),
         )
@@ -97,7 +110,13 @@ def build_chain(
             if not settings.gemini_api_key:
                 notes.append("gemini skipped: GEMINI_API_KEY is not set")
                 continue
-            providers.append(gemini.GeminiProvider(settings.gemini_api_key, settings.gemini_model))
+            providers.append(
+                gemini.GeminiProvider(
+                    settings.gemini_api_key,
+                    settings.gemini_model,
+                    requests_per_minute=settings.gemini_rpm or None,
+                )
+            )
         else:
             url = local_ollama_url(settings.ollama_base_url, inside_container=inside_container)
             if url != settings.ollama_base_url:

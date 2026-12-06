@@ -318,6 +318,12 @@ flowchart LR
   - The cap is not passed to Gemini yet: Gemini's thinking models count thinking tokens against
     `maxOutputTokens`.
 - A 5xx error keeps the server's error text, so a provider fault can be diagnosed afterwards.
+- Gemini requests are paced client-side: at most `GEMINI_RPM` per minute, 14 by default.
+  - Why: the free tier allows 15 per minute per model. With Gemini the agent takes about
+    3.7 s per step, which is faster than the quota. Without pacing, a run hit HTTP 429
+    within 77 s, and the circuit breaker then failed the next runs.
+  - A 30-step scan stays under 5 minutes (measured: 28 steps in 103 s).
+  - `GEMINI_RPM=0` turns the pacing off, for paid keys.
 
 ## 13. Configuration
 

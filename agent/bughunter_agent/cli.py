@@ -234,10 +234,10 @@ def llm_chain(args: argparse.Namespace, say: Callable[[str], None]) -> ProviderC
     """The provider chain from .env, the environment and flags; ``None`` (after saying why)
     when the settings cannot work."""
     providers.load_dotenv(args.env_file)
-    settings = providers.LLMSettings.from_env(os.environ).with_overrides(
-        args.provider, args.fallback
-    )
     try:
+        settings = providers.LLMSettings.from_env(os.environ).with_overrides(
+            args.provider, args.fallback
+        )
         chain, notes = providers.build_chain(settings)
     except providers.ConfigError as exc:
         say(f"error: {exc}")

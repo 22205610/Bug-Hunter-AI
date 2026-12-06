@@ -22,6 +22,7 @@ from tests.helpers import TRUTH, Move, Tour
 
 ENV_KEYS = (
     "LLM_PROVIDER",
+    "GEMINI_RPM",
     "LLM_FALLBACK_PROVIDERS",
     "GEMINI_API_KEY",
     "GEMINI_MODEL",
@@ -376,3 +377,12 @@ def test_rescore_needs_a_finished_evaluation(tmp_path: Path) -> None:
     code, text = run("evaluate", "--rescore", str(tmp_path))
     assert code == cli.EXIT_USAGE
     assert "results.json not found" in text
+
+
+def test_a_bad_request_limit_exits_with_2(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GEMINI_RPM", "fast")
+    code, text = run("scan", clean_shop, "--env-file", str(tmp_path / "none.env"))
+    assert code == cli.EXIT_USAGE
+    assert "error: GEMINI_RPM must be a number, not 'fast'" in text

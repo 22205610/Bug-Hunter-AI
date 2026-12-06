@@ -364,3 +364,23 @@ async def test_an_output_limit_goes_to_ollama_but_not_to_gemini() -> None:
         "temperature": 0.2,
         "responseMimeType": "application/json",
     }  # thinking tokens count against Gemini's limit: not passed on until measured
+
+
+async def test_gemini_waits_for_its_limiter_before_each_request() -> None:
+    order: list[str] = []
+
+    class Recorder:
+        async def acquire(self) -> None:
+            order.append("acquire")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        order.append("request")
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+
+    provider = GeminiProvider("k", client=client(handler))
+    assert provider.limiter is not None
+    assert provider.limiter.limit == 14  # the free tier allows 15 per minute
+    provider.limiter = Recorder()  # type: ignore[assignment]
+    await provider.complete(REQUEST)
+    await provider.complete(REQUEST)
+    assert order == ["acquire", "request", "acquire", "request"]
