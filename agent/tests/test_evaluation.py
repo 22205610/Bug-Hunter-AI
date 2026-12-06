@@ -10,6 +10,7 @@ from bughunter_agent.evaluation import (
     RunRecord,
     RunScore,
     load_truth,
+    records_from_json,
     report_paths,
     results_json,
     score,
@@ -129,7 +130,7 @@ def test_empty_cases() -> None:
 
 def record(
     config: str, found: list[str], *, run: int = 1, fps: int = 0, shop: str = "buggy",
-    duration: float = 200.0, dups: int = 0, status: str = "completed",
+    duration: float = 200.0, dups: int = 0, status: str = "completed", steps: int = 30,
 ) -> RunRecord:  # fmt: skip
     reported_count = len(found) + fps + dups
     return RunRecord(
@@ -138,7 +139,7 @@ def record(
         target=shop,
         status=status,
         duration_s=duration,
-        steps=30,
+        steps=steps,
         llm_calls=35,
         score=RunScore(
             reported=reported_count,
@@ -216,11 +217,11 @@ def test_markdown_escapes_table_breaking_titles() -> None:
     assert "- ai / buggy run 1: a / b" in text
 
 
-def test_failed_runs_are_counted_but_not_scored() -> None:
+def test_runs_that_failed_before_any_step_are_counted_but_not_scored() -> None:
     records = [
         record("ai", ["CON-1", "NET-2"], run=1),
-        record("ai", [], run=2, status="failed", duration=7.0),
-        record("ai", [], run=1, shop="clean", status="failed"),
+        record("ai", [], run=2, status="failed", duration=7.0, steps=0),
+        record("ai", [], run=1, shop="clean", status="failed", steps=0),
     ]
     s = summarise("ai", records, TRUTH_BUGS)
     assert s.runs == 1
@@ -233,3 +234,21 @@ def test_failed_runs_are_counted_but_not_scored() -> None:
     meta = META | {"clean_runs": 1}
     assert "| Failed |" in summary_markdown(meta, TRUTH_BUGS, records, [s])
     assert "| 2 |" in summary_markdown(meta, TRUTH_BUGS, records, [s])
+
+
+def test_a_run_that_failed_part_way_is_scored_on_what_it_found() -> None:
+    records = [
+        record("ai", ["CON-1"], run=1),
+        record("ai", ["CON-1", "NET-2"], run=2, status="failed", steps=29),
+    ]
+    s = summarise("ai", records, TRUTH_BUGS)
+    assert s.runs == 2
+    assert s.failed_runs == 1
+    assert s.recall == pytest.approx((1 + 2) / 2 / len(TRUTH_BUGS))
+
+
+def test_records_survive_results_json() -> None:
+    records = [record("ai", ["CON-1"], fps=1, dups=1), record("random", [], shop="clean")]
+    summaries = [summarise(c, records, TRUTH_BUGS) for c in ("ai", "random")]
+    data = json.loads(results_json(META, TRUTH_BUGS, records, summaries))
+    assert records_from_json(data) == records

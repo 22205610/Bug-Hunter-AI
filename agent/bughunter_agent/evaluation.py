@@ -9,8 +9,10 @@ script it is about) matches ``path_regex``, and, if ``keywords`` are given, one 
 appears in its title or description. A report that matches no planted bug is a false
 positive; a second report of an already found bug is a duplicate (still a true positive).
 
-A run that failed (no LLM, no browser) measures the environment, not detection: it is left out
-of recall, precision and time, and counted under ``failed_runs`` instead."""
+A run that failed before its first step (no browser, no LLM) measures the environment, not
+detection: it is left out of recall, precision and time. A run that failed part-way is scored
+on what it found before it stopped, which can only count against it. Both are counted under
+``failed_runs``."""
 
 import json
 import re
@@ -127,6 +129,11 @@ class RunRecord:
 # --------------------------------------------------------------------------- aggregate
 
 
+def empty_failure(record: RunRecord) -> bool:
+    """The run failed before its first step, so it says nothing about detection."""
+    return record.status == FAILED and record.steps == 0
+
+
 def mean(values: Sequence[float]) -> float | None:
     return statistics.fmean(values) if values else None
 
@@ -161,8 +168,9 @@ def summarise(
     config: str, records: Sequence[RunRecord], truth: Sequence[PlantedBug]
 ) -> ConfigSummary:
     own = [r for r in records if r.config == config]
-    buggy = [r for r in own if r.target == "buggy" and r.status != FAILED]
-    clean = [r for r in own if r.target == "clean" and r.status != FAILED]
+    scored = [r for r in own if not empty_failure(r)]
+    buggy = [r for r in scored if r.target == "buggy"]
+    clean = [r for r in scored if r.target == "clean"]
     recalls = [r.score.recall(truth) for r in buggy]
     reported = sum(r.score.reported for r in buggy)
     statuses: dict[str, int] = {}
@@ -218,6 +226,14 @@ def results_json(
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def records_from_json(data: Mapping[str, Any]) -> list[RunRecord]:
+    """The run records of a ``results.json``, to summarise them again."""
+    return [
+        RunRecord(**{k: v for k, v in run.items() if k != "score"}, score=RunScore(**run["score"]))
+        for run in data["runs"]
+    ]
+
+
 def pct(value: float | None) -> str:
     return "-" if value is None else f"{100 * value:.0f}%"
 
@@ -269,7 +285,8 @@ def summary_markdown(
         " runs (NFR-7 target ≤ 15 pp). Seen / Holdout: recall on bugs known while tuning / held"
         " out (risk R-13). Precision: reports that match a planted bug. FP/run: reports that"
         " match none. False alarms on the clean shop are all false positives. Failed: runs that"
-        " failed (no LLM or browser), left out of every other column.",
+        " failed (no LLM or browser); a run that failed before its first step is left out of"
+        " every other column, one that failed part-way is scored on what it found.",
         "",
         "## Recall per category",
         "",

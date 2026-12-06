@@ -17,7 +17,7 @@ import sys
 from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 from urllib.parse import urlparse
 
 from bughunter_agent import harness, providers, report
@@ -189,6 +189,12 @@ def evaluate_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParse
         "--clean-runs", type=non_negative_int, default=0, help="runs per configuration there (0)"
     )
     ev.add_argument("--out", type=Path, help="results folder (reports/eval-<time>)")
+    ev.add_argument(
+        "--rescore",
+        type=Path,
+        metavar="DIR",
+        help="summarise a finished evaluation again with the current scoring rules; runs nothing",
+    )
     llm_arguments(ev)
 
 
@@ -299,7 +305,24 @@ async def scan(args: argparse.Namespace, say: Callable[[str], None]) -> int:
     return exit_code(result, args.fail_on)
 
 
+def print_summaries(outcome: dict[str, Any], say: Callable[[str], None]) -> None:
+    for s in outcome["summaries"]:
+        failed = f", {s.failed_runs} failed" if s.failed_runs else ""
+        say(
+            f"{s.config}: recall {pct(s.recall)} (holdout {pct(s.recall_holdout)}), "
+            f"precision {pct(s.precision)}, {num(s.duration_s, 0)} s per run{failed}"
+        )
+    paths = outcome["paths"]
+    say(f"Results: {paths['summary.html']}  {paths['summary.md']}  {paths['results.json']}")
+
+
 async def evaluate(args: argparse.Namespace, say: Callable[[str], None]) -> int:
+    if args.rescore:
+        if not (args.rescore / "results.json").is_file():
+            say(f"error: {args.rescore / 'results.json'} not found")
+            return EXIT_USAGE
+        print_summaries(await asyncio.to_thread(harness.rescore, args.rescore), say)
+        return EXIT_OK
     configs = [harness.CONFIGS[name] for name in dict.fromkeys(args.configs or ["ai", "random"])]
     if not args.truth.is_file():
         say(f"error: ground truth {args.truth} not found (use --truth)")
@@ -336,13 +359,7 @@ async def evaluate(args: argparse.Namespace, say: Callable[[str], None]) -> int:
     finally:
         if chain is not None:
             await chain.aclose()
-    for s in outcome["summaries"]:
-        say(
-            f"{s.config}: recall {pct(s.recall)} (holdout {pct(s.recall_holdout)}), "
-            f"precision {pct(s.precision)}, {num(s.duration_s, 0)} s per run"
-        )
-    paths = outcome["paths"]
-    say(f"Results: {paths['summary.html']}  {paths['summary.md']}  {paths['results.json']}")
+    print_summaries(outcome, say)
     return EXIT_CANCELLED if await cancel.is_cancelled() else EXIT_OK
 
 

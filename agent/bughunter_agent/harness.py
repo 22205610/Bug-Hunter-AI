@@ -18,6 +18,7 @@ from bughunter_agent.evaluation import (
     PlantedBug,
     RunRecord,
     load_truth,
+    records_from_json,
     results_json,
     score,
     summarise,
@@ -160,6 +161,19 @@ async def evaluate(
         summaries = [summarise(c.name, records, truth) for c in configs]
         await asyncio.to_thread(write_outputs, paths, meta, truth, records, summaries)
     summaries = [summarise(c.name, records, truth) for c in configs]
+    return {"paths": paths, "summaries": summaries, "records": records, "meta": meta}
+
+
+def rescore(out_dir: Path) -> dict[str, Any]:
+    """Summarise a finished evaluation again from its ``results.json`` with the current scoring
+    rules, and rewrite its summaries; the runs themselves are not repeated."""
+    paths = {name: out_dir / name for name in ("results.json", "summary.md", "summary.html")}
+    data = json.loads(paths["results.json"].read_text(encoding="utf-8"))
+    meta = data["meta"]
+    truth = load_truth(Path(meta["truth"]))
+    records = records_from_json(data)
+    summaries = [summarise(name, records, truth) for name in meta["configs"]]
+    write_outputs(paths, meta, truth, records, summaries)
     return {"paths": paths, "summaries": summaries, "records": records, "meta": meta}
 
 

@@ -46,6 +46,17 @@ ollama pull gemma3:4b                               # ~3.3 GB, vision-capable
 Containers reach it at `http://host.docker.internal:11434`. See
 [ADR 0002](docs/adr/0002-ollama-local-llm-fallback.md).
 
+On a machine with 8 GB of RAM, turn off llama.cpp's prompt cache before long runs:
+
+```bash
+launchctl setenv LLAMA_ARG_CACHE_RAM 0 && brew services restart ollama
+```
+
+Recent Ollama versions keep about 200 MB per agent prompt in RAM by default. In a long run
+the server grew to 11 GB, the machine swapped, and Ollama answered with HTTP 500. Every step
+sends a new screenshot, so the cache saves almost nothing. `launchctl unsetenv` (or a
+reboot) undoes the setting.
+
 ## Scan from the command line
 
 After `make install` (see below), the agent runs without the rest of the system:
@@ -88,6 +99,12 @@ positives per run, false alarms on the clean shop, mean time, the share of runs 
 minutes and LLM calls per run. The random baseline repeats exactly for the same seed; LLM runs
 vary, which the recall standard deviation shows (NFR-7). Results are rewritten after every run,
 so Ctrl-C keeps what is done.
+
+A run that fails before its first step (the browser or the LLM did not start) is retried twice.
+If it still fails it is counted as failed and left out of the scores. A run that fails
+part-way is scored on what it found until then. `bughunter evaluate --rescore DIR` rebuilds a
+finished evaluation's summaries from its `results.json` with the current scoring rules, without
+repeating any run.
 
 ## Local development (without Docker)
 

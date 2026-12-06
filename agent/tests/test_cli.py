@@ -356,3 +356,23 @@ def test_ctrl_c_stops_the_evaluation_and_keeps_results(
     assert "Stopping the evaluation" in text
     assert "Evaluation cancelled; results so far are kept." in text
     assert len(json.loads((tmp_path / "results.json").read_text())["runs"]) == 1
+
+
+def test_rescore_runs_nothing_and_rewrites_the_summaries(clean_shop: str, tmp_path: Path) -> None:
+    code, _ = run(
+        "evaluate", "--target", clean_shop, "--truth", str(TRUTH), "--config", "random",
+        "--runs", "1", "--steps", "2", "--minutes", "1", "--out", str(tmp_path),
+    )  # fmt: skip
+    assert code == cli.EXIT_OK
+    (tmp_path / "summary.html").unlink()
+    code, text = run("evaluate", "--rescore", str(tmp_path))
+    assert code == cli.EXIT_OK
+    assert "random: recall " in text
+    assert "on the" not in text  # no run was started
+    assert (tmp_path / "summary.html").is_file()
+
+
+def test_rescore_needs_a_finished_evaluation(tmp_path: Path) -> None:
+    code, text = run("evaluate", "--rescore", str(tmp_path))
+    assert code == cli.EXIT_USAGE
+    assert "results.json not found" in text

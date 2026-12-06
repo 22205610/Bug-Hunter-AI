@@ -275,7 +275,8 @@ def summary_html(
         + '<section class="card"><h2>All measures</h2><p class="sub">Recall SD: standard '
         "deviation across runs (NFR-7 target ≤ 15 pp). FP/run: reports matching no planted "
         "bug. ≤ 5 min: share of runs within the NFR-1 limit. Failed: runs that failed (no LLM or "
-        "browser), left out of every other column.</p>"
+        "browser); one that failed before its first step is left out of every other column, "
+        "one that failed part-way is scored on what it found.</p>"
         + results
         + "</section>"
         + '<section class="card"><h2>How often each planted bug was found</h2>'

@@ -165,3 +165,17 @@ async def test_a_run_that_keeps_failing_is_recorded_as_failed(
     assert summary.failed_runs == 1
     assert summary.runs == 0
     assert summary.recall is None  # a failed run says nothing about detection
+
+
+async def test_rescore_rewrites_the_summaries_from_the_stored_runs(
+    shop: str, tmp_path: Path
+) -> None:
+    first = await harness.evaluate(
+        target=shop, truth_path=TRUTH, configs=[RANDOM], runs=1, steps=2, minutes=1,
+        seed=1, out_dir=tmp_path, llm=None, say=lambda _: None,
+    )  # fmt: skip
+    (tmp_path / "summary.md").unlink()
+    again = harness.rescore(tmp_path)
+    assert again["records"] == first["records"]
+    assert again["summaries"] == first["summaries"]
+    assert (tmp_path / "summary.md").is_file()
