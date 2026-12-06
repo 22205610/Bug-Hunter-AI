@@ -18,6 +18,8 @@ dev = [
     "ruff>=0.8",
     "pyyaml>=6.0",
     "types-PyYAML",
+    # The shared mypy.ini loads the pydantic plugin, so mypy needs pydantic installed.
+    "pydantic>=2.9",
 ]
 
 [project.scripts]
