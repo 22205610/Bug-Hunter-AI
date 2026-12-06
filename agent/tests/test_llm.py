@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from bughunter_agent.llm.base import (
+    DegenerateOutputError,
     LLMError,
     LLMRequest,
     Message,
@@ -384,3 +385,37 @@ async def test_gemini_waits_for_its_limiter_before_each_request() -> None:
     await provider.complete(REQUEST)
     await provider.complete(REQUEST)
     assert order == ["acquire", "request", "acquire", "request"]
+
+
+REPEAT_LIMIT = {"error": "prediction aborted, token repeat limit reached"}
+
+
+async def test_ollama_reports_a_looping_answer_as_degenerate_output() -> None:
+    provider = OllamaProvider(
+        "http://o.test", "m", client=client(lambda _: httpx.Response(500, json=REPEAT_LIMIT))
+    )
+    with pytest.raises(DegenerateOutputError, match="token repeat limit reached"):
+        await provider.complete(REQUEST)
+
+
+async def test_other_ollama_server_errors_stay_unavailable() -> None:
+    provider = OllamaProvider(
+        "http://o.test", "m", client=client(lambda _: httpx.Response(500, json={"error": "oom"}))
+    )
+    with pytest.raises(ProviderUnavailableError):
+        await provider.complete(REQUEST)
+
+
+async def test_the_chain_passes_degenerate_output_on_without_retry_or_penalty() -> None:
+    t = FakeTime()
+    looping = DegenerateOutputError("token repeat limit reached")
+    primary = ScriptedProvider([looping] * 5 + ["fine"], name="ollama")
+    fallback = ScriptedProvider(["from fallback"], name="other")
+    c = chain(primary, fallback, t=t)
+    for _ in range(5):  # more than the breaker threshold: the provider is healthy
+        with pytest.raises(DegenerateOutputError):
+            await c.complete(REQUEST)
+    assert len(primary.requests) == 5  # no identical retries
+    assert t.sleeps == []
+    assert fallback.requests == []  # a bad answer is not a reason to switch provider
+    assert (await c.complete(REQUEST)).text == "fine"  # not disabled, circuit not open

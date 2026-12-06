@@ -29,6 +29,7 @@ from bughunter_agent.detectors.validation import ValidationDetector, names_field
 from bughunter_agent.detectors.visual import VisualDetector
 from bughunter_agent.inputs import TypedInput
 from bughunter_agent.judge import Judge
+from bughunter_agent.llm.base import DegenerateOutputError
 from bughunter_agent.llm.fake import ScriptedProvider
 from bughunter_agent.models import (
     BugCategory,
@@ -678,3 +679,11 @@ async def test_the_judge_limits_its_answers_and_survives_a_cut_off_one() -> None
     assert found == []
     assert judge.stats.invalid_outputs == 1
     assert llm.requests[0].max_output_tokens == judge_module.MAX_OUTPUT_TOKENS
+
+
+async def test_a_looping_judge_answer_counts_as_invalid_with_no_findings() -> None:
+    llm = ScriptedProvider([DegenerateOutputError("token repeat limit reached")])
+    judge = Judge(llm)
+    found = await VisualDetector().on_step(ctx(after=snapshot(), judge=judge))
+    assert found == []
+    assert judge.stats.invalid_outputs == 1

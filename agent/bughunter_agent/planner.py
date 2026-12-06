@@ -10,11 +10,11 @@ from dataclasses import dataclass, field
 from urllib.parse import urldefrag, urljoin
 
 from bughunter_agent import prompts
-from bughunter_agent.actions import decoding_schema, parse_action, same_origin
+from bughunter_agent.actions import ParseResult, decoding_schema, parse_action, same_origin
 from bughunter_agent.browser.observe import Snapshot
 from bughunter_agent.guardrails import Guard
 from bughunter_agent.inputs import classify
-from bughunter_agent.llm.base import LLMProvider, LLMRequest, Message
+from bughunter_agent.llm.base import DegenerateOutputError, LLMProvider, LLMRequest, Message
 from bughunter_agent.models import (
     Action,
     BackAction,
@@ -86,19 +86,25 @@ class Planner:
         messages: list[Message] = [Message("user", text, (snapshot.screenshot,))]
         decision = Decision(action=BackAction(reasoning="placeholder"))
         for attempt in range(self.max_repairs + 1):
-            response = await self.llm.complete(
-                LLMRequest(
-                    system=self.system,
-                    messages=tuple(messages),
-                    json_schema=self._schema,
-                    temperature=self.temperature,
-                    max_output_tokens=MAX_OUTPUT_TOKENS,
-                )
-            )
             decision.llm_calls += 1
-            decision.replies.append(response.text)
-            result = parse_action(response.text, observation, self.base_url)
-            errors = result.errors
+            try:
+                response = await self.llm.complete(
+                    LLMRequest(
+                        system=self.system,
+                        messages=tuple(messages),
+                        json_schema=self._schema,
+                        temperature=self.temperature,
+                        max_output_tokens=MAX_OUTPUT_TOKENS,
+                    )
+                )
+                reply = response.text
+                result = parse_action(reply, observation, self.base_url)
+                errors = result.errors
+            except DegenerateOutputError:
+                reply = LOOPING_REPLY
+                result = ParseResult(errors=[LOOPING_ERROR])
+                errors = result.errors
+            decision.replies.append(reply)
             if result.action is not None:
                 action = expand_placeholders(result.action)
                 repeated = repeated_step(action, observation, history)
@@ -113,7 +119,7 @@ class Planner:
             decision.errors = errors
             if attempt < self.max_repairs:
                 messages += [
-                    Message("assistant", response.text[:2000]),
+                    Message("assistant", reply[:2000]),
                     Message("user", prompts.repair_prompt(errors)),
                 ]
         decision.action = self.fallback(observation, visited)
@@ -145,6 +151,10 @@ class Planner:
 
 
 MAX_OUTPUT_TOKENS = 512  # one action; stops a runaway answer (LLMRequest)
+LOOPING_REPLY = "(no reply: it kept repeating itself and was stopped)"
+LOOPING_ERROR = (
+    "your reply kept repeating the same text and was stopped; reply with one short JSON object"
+)
 REPEAT_WINDOW = 3
 
 

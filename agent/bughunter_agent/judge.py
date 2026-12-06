@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 from bughunter_agent import schemas
 from bughunter_agent.actions import extract_json
 from bughunter_agent.inputs import TypedInput
-from bughunter_agent.llm.base import LLMProvider, LLMRequest, Message
+from bughunter_agent.llm.base import DegenerateOutputError, LLMProvider, LLMRequest, Message
 from bughunter_agent.prompts import short, template
 
 SYSTEM = "You are a meticulous QA reviewer. You report only clear, real defects."
@@ -74,16 +74,20 @@ class Judge:
         self, prompt: str, images: tuple[bytes, ...], purpose: str
     ) -> list[JudgedFinding]:
         self.stats.calls += 1
-        response = await self.llm.complete(
-            LLMRequest(
-                system=SYSTEM,
-                messages=(Message("user", prompt, images),),
-                json_schema=self._schema,
-                temperature=0.0,
-                purpose=purpose,
-                max_output_tokens=MAX_OUTPUT_TOKENS,
+        try:
+            response = await self.llm.complete(
+                LLMRequest(
+                    system=SYSTEM,
+                    messages=(Message("user", prompt, images),),
+                    json_schema=self._schema,
+                    temperature=0.0,
+                    purpose=purpose,
+                    max_output_tokens=MAX_OUTPUT_TOKENS,
+                )
             )
-        )
+        except DegenerateOutputError:
+            self.stats.invalid_outputs += 1  # a looping answer: no findings, like invalid JSON
+            return []
         try:
             data = json.loads(extract_json(response.text))
         except json.JSONDecodeError:

@@ -318,6 +318,13 @@ flowchart LR
   - The cap is not passed to Gemini yet: Gemini's thinking models count thinking tokens against
     `maxOutputTokens`.
 - A 5xx error keeps the server's error text, so a provider fault can be diagnosed afterwards.
+- A looping answer is a bad answer, not an outage. Ollama stops a model that repeats itself
+  with `HTTP 500: prediction aborted, token repeat limit reached`; the earlier unexplained
+  500s were this.
+  - Retrying the same prompt loops again, and twice it failed a run that way.
+  - It is now `DegenerateOutputError`: it is not retried, does not count towards the circuit
+    breaker, and goes to the repair step with a different prompt (planner) or counts as an
+    invalid answer (judge).
 - Gemini requests are paced client-side: at most `GEMINI_RPM` per minute, 14 by default.
   - Why: the free tier allows 15 per minute per model. With Gemini the agent takes about
     3.7 s per step, which is faster than the quota. Without pacing, a run hit HTTP 429

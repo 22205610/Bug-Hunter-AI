@@ -56,6 +56,15 @@ class ProviderTimeoutError(LLMError):
     pass
 
 
+class DegenerateOutputError(LLMError):
+    """The model got stuck repeating itself and the server stopped it (Ollama: "token repeat
+    limit reached"). A bad answer, not an outage: the same request would loop again, so it is
+    not retried and does not count against the provider; the caller treats it like invalid
+    output (repair with a different prompt, then fall back)."""
+
+    retryable = False
+
+
 class NonRetryableError(LLMError):
     """400 bad request, 401/403 invalid key, 404 unknown model: retrying will not help."""
 

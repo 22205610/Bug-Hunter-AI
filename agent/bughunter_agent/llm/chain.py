@@ -16,6 +16,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 
 from bughunter_agent.llm.base import (
+    DegenerateOutputError,
     LLMError,
     LLMProvider,
     LLMRequest,
@@ -105,6 +106,9 @@ class ProviderChain:
             tried_one = True
             try:
                 response = await self._call_with_retries(provider, request)
+            except DegenerateOutputError:
+                state.consecutive_failures = 0  # the provider answered; the answer was bad
+                raise
             except LLMError as exc:
                 failures[provider.name] = str(exc)
                 self.stats.failures[provider.name] = self.stats.failures.get(provider.name, 0) + 1

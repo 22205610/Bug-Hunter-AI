@@ -9,7 +9,7 @@ from bughunter_agent import prompts
 from bughunter_agent.actions import ACTION_ADAPTER, decoding_schema
 from bughunter_agent.browser.observe import Snapshot
 from bughunter_agent.guardrails import DEFAULT_DENY_LIST, Guard
-from bughunter_agent.llm.base import ProviderChainError
+from bughunter_agent.llm.base import DegenerateOutputError, ProviderChainError
 from bughunter_agent.llm.fake import ScriptedProvider
 from bughunter_agent.models import (
     BackAction,
@@ -488,3 +488,24 @@ async def test_a_reply_cut_off_at_the_output_limit_is_repaired() -> None:
     assert isinstance(d.action, ClickAction)
     assert (d.llm_calls, d.invalid_outputs, d.used_fallback) == (2, 1, False)
     assert {r.max_output_tokens for r in llm.requests} == {MAX_OUTPUT_TOKENS}
+
+
+LOOPING = DegenerateOutputError("token repeat limit reached")
+
+
+async def test_a_looping_answer_is_repaired_with_a_different_prompt() -> None:
+    llm = ScriptedProvider([LOOPING, {"reasoning": "r", "type": "click", "element_id": "e-000002"}])
+    d = await decide(planner(llm))
+    assert isinstance(d.action, ClickAction)
+    assert (d.llm_calls, d.invalid_outputs, d.used_fallback) == (2, 1, False)
+    repair = llm.requests[1].messages
+    assert [m.role for m in repair] == ["user", "assistant", "user"]
+    assert "kept repeating the same text" in repair[2].text
+    assert llm.requests[1].messages != llm.requests[0].messages
+
+
+async def test_an_answer_that_keeps_looping_ends_in_the_fallback() -> None:
+    llm = ScriptedProvider([LOOPING] * 3)
+    d = await decide(planner(llm))
+    assert (d.llm_calls, d.invalid_outputs, d.used_fallback) == (3, 3, True)
+    assert d.action is not None

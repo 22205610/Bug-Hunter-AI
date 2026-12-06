@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from bughunter_agent.llm.base import (
+    DegenerateOutputError,
     LLMRequest,
     LLMResponse,
     NonRetryableError,
@@ -64,6 +65,10 @@ class OllamaProvider:
                 request.timeout_s or self._timeout,
                 self.name,
             )
+        except ProviderUnavailableError as exc:
+            if "token repeat limit" in str(exc):  # Ollama stopped a looping answer
+                raise DegenerateOutputError(str(exc)) from exc
+            raise
         except NonRetryableError as exc:
             if "not found" in str(exc):
                 raise NonRetryableError(f"{exc} (run: ollama pull {self.model})") from exc
