@@ -138,8 +138,8 @@ erDiagram
 ### project_credentials
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
-| project_id | uuid | PK, FK → projects ON DELETE CASCADE | 1:0..1; separate table keeps secrets out of ordinary project queries |
-| username_enc | bytea | NOT NULL | Fernet ciphertext; key from env `CREDENTIALS_KEY` (FR-5) |
+| project_id | uuid | PK, FK → projects ON DELETE CASCADE | 1:0..1; separate table keeps secrets out of ordinary project queries. Deleted when the project's site (scheme, host, port) changes |
+| username_enc | bytea | NOT NULL | Fernet ciphertext; key from env `CREDENTIALS_KEY`, comma-separated for rotation (FR-5); `bughunter_db.crypto` |
 | password_enc | bytea | NOT NULL | Fernet ciphertext; never returned by the API |
 | updated_at | timestamptz | NOT NULL | |
 

@@ -129,7 +129,7 @@ DATABASE_URL=postgresql+asyncpg://bughunter:change-me@localhost:5432/bughunter .
 Run the services individually:
 
 ```bash
-cd backend && ../.venv/bin/uvicorn bughunter_api.main:app --reload   # :8000
+cd backend && ../.venv/bin/uvicorn --factory bughunter_api.main:create_app --reload   # :8000
 cd frontend && npm run dev                                          # :3000
 .venv/bin/arq bughunter_worker.main.WorkerSettings                  # needs Redis
 ```

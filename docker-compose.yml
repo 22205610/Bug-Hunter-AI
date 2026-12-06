@@ -41,6 +41,8 @@ services:
     environment:
       <<: *common-env
       SECRET_KEY: ${SECRET_KEY:-dev-only-insecure-secret-do-not-use-in-production}
+      # Public development key (decodes to "bughunter-dev-only-not-a-secret!"); production refuses it.
+      CREDENTIALS_KEY: ${CREDENTIALS_KEY:-YnVnaHVudGVyLWRldi1vbmx5LW5vdC1hLXNlY3JldCE=}  # gitleaks:allow
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     ports:
       - "8000:8000"

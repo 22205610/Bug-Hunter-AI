@@ -6,8 +6,13 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-# The documented development default; production refuses it.
+from bughunter_db.crypto import GENERATE_HINT, parse_keys
+
+# The documented development defaults; production refuses them.
 DEV_SECRET = "dev-only-insecure-secret-do-not-use-in-production"  # noqa: S105
+# Public Fernet key used only by docker-compose.yml in development (it decodes to
+# "bughunter-dev-only-not-a-secret!").
+DEV_CREDENTIALS_KEY = "YnVnaHVudGVyLWRldi1vbmx5LW5vdC1hLXNlY3JldCE="  # gitleaks:allow
 MIN_SECRET_LENGTH = 32
 
 
@@ -30,6 +35,10 @@ class Settings(BaseSettings):
     # A second refresh with the token just replaced (two tabs refreshing together) gets a
     # 401 instead of ending the session, if it arrives within this many seconds.
     refresh_grace_s: int = Field(default=30, ge=0)
+
+    # --- Stored site credentials (FR-5): Fernet key(s), comma-separated, first encrypts.
+    # No default: the API refuses to start without it (US-5).
+    credentials_key: SecretStr | None = None
 
     # --- Login rate limit (US-2: 10 failed logins within a minute -> HTTP 429) ---
     login_max_failures: int = Field(default=10, gt=0)
@@ -54,6 +63,26 @@ class Settings(BaseSettings):
         if self.environment == "production" and secret == DEV_SECRET:
             raise ValueError(f"SECRET_KEY must be a random value in production; {hint}")
         return self
+
+    @model_validator(mode="after")
+    def _valid_credentials_key(self) -> Self:
+        if self.credentials_key is None:
+            raise ValueError(
+                "CREDENTIALS_KEY is required: it encrypts stored site credentials; " + GENERATE_HINT
+            )
+        keys = self.credentials_key.get_secret_value()
+        parse_keys(keys)  # raises InvalidKeyError (a ValueError) with a clear message
+        listed = {k.strip() for k in keys.split(",")}
+        if self.environment == "production" and DEV_CREDENTIALS_KEY in listed:
+            raise ValueError("CREDENTIALS_KEY must not include the public development key")
+        return self
+
+    @property
+    def credential_keys(self) -> str:
+        """The validated CREDENTIALS_KEY value (never None after validation)."""
+        if self.credentials_key is None:  # pragma: no cover (the validator rejects this)
+            raise RuntimeError("CREDENTIALS_KEY is not set")
+        return self.credentials_key.get_secret_value()
 
     @property
     def cookie_secure(self) -> bool:

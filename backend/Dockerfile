@@ -16,4 +16,4 @@ HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"
 # Bring the schema to the latest migration, then serve. Safe with several replicas: the
 # migration takes a PostgreSQL advisory lock (ADR 0014).
-CMD ["sh", "-c", "bughunter-db upgrade && exec uvicorn bughunter_api.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "bughunter-db upgrade && exec uvicorn --factory bughunter_api.main:create_app --host 0.0.0.0 --port 8000"]

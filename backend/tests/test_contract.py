@@ -11,12 +11,16 @@ from typing import Any
 import pytest
 import yaml
 
+from bughunter_api.config import Settings
 from bughunter_api.main import create_app
+from tests.conftest import CREDENTIALS_KEY
 
 CONTRACT: dict[str, Any] = yaml.safe_load(
     (Path(__file__).resolve().parents[2] / "docs" / "architecture" / "openapi.yaml").read_text()
 )
-GENERATED: dict[str, Any] = create_app().openapi()
+GENERATED: dict[str, Any] = create_app(
+    Settings(_env_file=None, credentials_key=CREDENTIALS_KEY)
+).openapi()
 SERVED = [
     (method, path, op)
     for path, ops in GENERATED["paths"].items()

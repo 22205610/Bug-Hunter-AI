@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from argon2 import PasswordHasher
+from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from redis.asyncio import Redis
@@ -25,6 +26,8 @@ from bughunter_db.session import session_factory
 from bughunter_db.testing import migrate, scratch_database, truncate_all
 
 REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
+# A fresh encryption key for every test run: no fixed key lives in the repository.
+CREDENTIALS_KEY = Fernet.generate_key().decode()
 ORIGIN = "http://testclient"
 PASSWORD = "correct horse battery"
 
@@ -92,6 +95,7 @@ def settings(database_url: str) -> Settings:
         database_url=database_url,
         redis_url=REDIS_URL,
         secret_key="test-secret-" + "k" * 40,
+        credentials_key=CREDENTIALS_KEY,
     )
 
 

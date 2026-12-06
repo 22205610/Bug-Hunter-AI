@@ -211,7 +211,10 @@ paths:
             schema: { $ref: "#/components/schemas/ProjectUpdate" }
       responses:
         "200":
-          description: Updated. Changing base_url clears consent (it applies to the old site).
+          description: >-
+            Updated. Changing base_url clears consent (it applies to the old URL). If the site
+            (scheme, host or port) changes, stored credentials are deleted too, so a test login is
+            never sent to another site.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
