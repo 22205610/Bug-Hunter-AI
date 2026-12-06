@@ -7,7 +7,10 @@ Matching (``planted_bugs.json``, ``match``): a reported bug is a planted bug whe
 category is one of ``categories``, one of its paths (the page, or the request, image or
 script it is about) matches ``path_regex``, and, if ``keywords`` are given, one of them
 appears in its title or description. A report that matches no planted bug is a false
-positive; a second report of an already found bug is a duplicate (still a true positive)."""
+positive; a second report of an already found bug is a duplicate (still a true positive).
+
+A run that failed (no LLM, no browser) measures the environment, not detection: it is left out
+of recall, precision and time, and counted under ``failed_runs`` instead."""
 
 import json
 import re
@@ -20,6 +23,7 @@ from urllib.parse import urlparse
 
 CATEGORIES = ("console", "network", "performance", "visual", "validation")
 TIME_LIMIT_S = 300.0  # NFR-1: 30 steps in at most 5 minutes
+FAILED = "failed"
 EVIDENCE_URL_KEYS = ("request_url", "src", "source", "linked_from")
 
 
@@ -134,7 +138,7 @@ def stdev(values: Sequence[float]) -> float | None:
 @dataclass
 class ConfigSummary:
     config: str
-    runs: int
+    runs: int  # scored runs on the buggy shop (failed runs left out)
     recall: float | None
     recall_stdev: float | None
     recall_seen: float | None  # bugs that were known while tuning
@@ -150,17 +154,19 @@ class ConfigSummary:
     by_category: dict[str, float]  # mean recall per category
     detection_rate: dict[str, float]  # planted ID -> share of runs that found it
     statuses: dict[str, int]
+    failed_runs: int = 0  # on either shop
 
 
 def summarise(
     config: str, records: Sequence[RunRecord], truth: Sequence[PlantedBug]
 ) -> ConfigSummary:
-    buggy = [r for r in records if r.config == config and r.target == "buggy"]
-    clean = [r for r in records if r.config == config and r.target == "clean"]
+    own = [r for r in records if r.config == config]
+    buggy = [r for r in own if r.target == "buggy" and r.status != FAILED]
+    clean = [r for r in own if r.target == "clean" and r.status != FAILED]
     recalls = [r.score.recall(truth) for r in buggy]
     reported = sum(r.score.reported for r in buggy)
     statuses: dict[str, int] = {}
-    for r in buggy + clean:
+    for r in own:
         statuses[r.status] = statuses.get(r.status, 0) + 1
     by_category = {}
     for category in CATEGORIES:
@@ -189,6 +195,7 @@ def summarise(
         if buggy
         else {},
         statuses=statuses,
+        failed_runs=sum(r.status == FAILED for r in own),
     )
 
 
@@ -246,22 +253,23 @@ def summary_markdown(
         "## Results",
         "",
         "| Configuration | Recall | Recall SD | Seen | Holdout | Precision | FP/run "
-        "| False alarms/clean run | Mean time | ≤ 5 min | LLM calls |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| False alarms/clean run | Mean time | ≤ 5 min | LLM calls | Failed |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for s in summaries:
         lines.append(
             f"| {s.config} | {pct(s.recall)} | {pp(s.recall_stdev)} | {pct(s.recall_seen)} "
             f"| {pct(s.recall_holdout)} | {pct(s.precision)} | {num(s.false_positives_per_run)} "
             f"| {num(s.false_alarms_per_clean_run)} | {num(s.duration_s, 0)} s "
-            f"| {pct(s.within_time_limit)} | {num(s.llm_calls)} |"
+            f"| {pct(s.within_time_limit)} | {num(s.llm_calls)} | {s.failed_runs} |"
         )
     lines += [
         "",
         "Recall: share of planted bugs found per run (mean). Recall SD: standard deviation across"
         " runs (NFR-7 target ≤ 15 pp). Seen / Holdout: recall on bugs known while tuning / held"
         " out (risk R-13). Precision: reports that match a planted bug. FP/run: reports that"
-        " match none. False alarms on the clean shop are all false positives.",
+        " match none. False alarms on the clean shop are all false positives. Failed: runs that"
+        " failed (no LLM or browser), left out of every other column.",
         "",
         "## Recall per category",
         "",

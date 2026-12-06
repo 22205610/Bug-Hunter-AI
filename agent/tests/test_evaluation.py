@@ -129,14 +129,14 @@ def test_empty_cases() -> None:
 
 def record(
     config: str, found: list[str], *, run: int = 1, fps: int = 0, shop: str = "buggy",
-    duration: float = 200.0, dups: int = 0,
+    duration: float = 200.0, dups: int = 0, status: str = "completed",
 ) -> RunRecord:  # fmt: skip
     reported_count = len(found) + fps + dups
     return RunRecord(
         config=config,
         run=run,
         target=shop,
-        status="completed",
+        status=status,
         duration_s=duration,
         steps=30,
         llm_calls=35,
@@ -214,3 +214,22 @@ def test_markdown_escapes_table_breaking_titles() -> None:
     records[0].score.false_positives.append("a | b")
     text = summary_markdown(META, TRUTH_BUGS, records, [summarise("ai", records, TRUTH_BUGS)])
     assert "- ai / buggy run 1: a / b" in text
+
+
+def test_failed_runs_are_counted_but_not_scored() -> None:
+    records = [
+        record("ai", ["CON-1", "NET-2"], run=1),
+        record("ai", [], run=2, status="failed", duration=7.0),
+        record("ai", [], run=1, shop="clean", status="failed"),
+    ]
+    s = summarise("ai", records, TRUTH_BUGS)
+    assert s.runs == 1
+    assert s.failed_runs == 2
+    assert s.recall == records[0].score.recall(TRUTH_BUGS)
+    assert s.duration_s == 200.0
+    assert s.clean_runs == 0
+    assert s.false_alarms_per_clean_run is None
+    assert s.statuses == {"completed": 1, "failed": 2}
+    meta = META | {"clean_runs": 1}
+    assert "| Failed |" in summary_markdown(meta, TRUTH_BUGS, records, [s])
+    assert "| 2 |" in summary_markdown(meta, TRUTH_BUGS, records, [s])

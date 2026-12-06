@@ -24,8 +24,11 @@ from bughunter_agent.evaluation import (
     summary_markdown,
 )
 from bughunter_agent.llm.base import LLMProvider
-from bughunter_agent.loop import AgentLoop, RunConfig
+from bughunter_agent.loop import AgentLoop, RunConfig, RunResult
+from bughunter_agent.models import RunStatus
 from bughunter_agent.sinks import CancelToken, NeverCancel
+
+RETRIES = 2  # a run that fails before its first step (browser or LLM unavailable) is retried
 
 
 @dataclass(frozen=True)
@@ -126,6 +129,11 @@ async def evaluate(
         )
         say(f"[{n}/{len(plan)}] {config.name} on the {shop} shop, run {i}...")
         result = await AgentLoop(run_config, provider, cancel=token).run()
+        for _ in range(RETRIES):
+            if not failed_at_start(result) or await token.is_cancelled():
+                break
+            say(f"    failed before the first step ({result.message}); retrying...")
+            result = await AgentLoop(run_config, provider, cancel=token).run()
         relative = f"{config.name}/{shop}-{i:02d}"
         await asyncio.to_thread(report.write, result, out_dir / relative)
         bugs = report.build(result)["bugs"]
@@ -153,6 +161,10 @@ async def evaluate(
         await asyncio.to_thread(write_outputs, paths, meta, truth, records, summaries)
     summaries = [summarise(c.name, records, truth) for c in configs]
     return {"paths": paths, "summaries": summaries, "records": records, "meta": meta}
+
+
+def failed_at_start(result: RunResult) -> bool:
+    return result.status is RunStatus.FAILED and not result.steps
 
 
 def write_outputs(

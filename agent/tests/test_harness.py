@@ -8,6 +8,8 @@ import pytest
 
 from bughunter_agent import harness
 from bughunter_agent.llm.fake import ScriptedProvider
+from bughunter_agent.loop import AgentLoop, RunResult
+from bughunter_agent.models import RunStatus
 from bughunter_agent.sinks import EventCancel
 from tests.helpers import TRUTH, Tour
 
@@ -113,3 +115,53 @@ async def test_a_cancelled_evaluation_keeps_nothing_running(tmp_path: Path) -> N
     assert outcome["records"] == []
     assert said == ["Evaluation cancelled; results so far are kept."]
     assert outcome["summaries"][0].recall is None
+
+
+def failing_loops(monkeypatch: pytest.MonkeyPatch, failures: int) -> list[int]:
+    """Make the first ``failures`` runs fail before their first step, as when the browser does
+    not start; return the step count of every run."""
+    real_run = AgentLoop.run
+    runs: list[int] = []
+
+    async def run(self: AgentLoop) -> RunResult:
+        result = await real_run(self)
+        if len(runs) < failures:
+            result.status = RunStatus.FAILED
+            result.message = "browser error: launch timed out"
+            result.steps.clear()
+        runs.append(len(result.steps))
+        return result
+
+    monkeypatch.setattr(AgentLoop, "run", run)
+    return runs
+
+
+async def test_a_run_that_fails_at_start_is_retried(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = failing_loops(monkeypatch, failures=1)
+    said: list[str] = []
+    outcome = await harness.evaluate(
+        target=clean_shop, truth_path=TRUTH, configs=[RANDOM], runs=1, steps=2, minutes=1,
+        seed=1, out_dir=tmp_path, llm=None, say=said.append,
+    )  # fmt: skip
+    assert len(runs) == 2
+    assert "    failed before the first step (browser error: launch timed out); retrying..." in said
+    (record,) = outcome["records"]
+    assert record.status == "completed"
+    assert outcome["summaries"][0].failed_runs == 0
+
+
+async def test_a_run_that_keeps_failing_is_recorded_as_failed(
+    clean_shop: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = failing_loops(monkeypatch, failures=99)
+    outcome = await harness.evaluate(
+        target=clean_shop, truth_path=TRUTH, configs=[RANDOM], runs=1, steps=2, minutes=1,
+        seed=1, out_dir=tmp_path, llm=None, say=lambda _: None,
+    )  # fmt: skip
+    assert len(runs) == 1 + harness.RETRIES
+    (summary,) = outcome["summaries"]
+    assert summary.failed_runs == 1
+    assert summary.runs == 0
+    assert summary.recall is None  # a failed run says nothing about detection

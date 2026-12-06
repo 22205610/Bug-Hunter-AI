@@ -208,6 +208,7 @@ def summary_html(
             "Mean time",
             "≤ 5 min",
             "LLM calls",
+            "Failed",
         ],
         [
             [
@@ -222,6 +223,7 @@ def summary_html(
                 f"{num(s.duration_s, 0)} s",
                 pct(s.within_time_limit),
                 num(s.llm_calls),
+                s.failed_runs,
             ]
             for s in summaries
         ],
@@ -272,7 +274,8 @@ def summary_html(
         + per_category
         + '<section class="card"><h2>All measures</h2><p class="sub">Recall SD: standard '
         "deviation across runs (NFR-7 target ≤ 15 pp). FP/run: reports matching no planted "
-        "bug. ≤ 5 min: share of runs within the NFR-1 limit.</p>"
+        "bug. ≤ 5 min: share of runs within the NFR-1 limit. Failed: runs that failed (no LLM or "
+        "browser), left out of every other column.</p>"
         + results
         + "</section>"
         + '<section class="card"><h2>How often each planted bug was found</h2>'
