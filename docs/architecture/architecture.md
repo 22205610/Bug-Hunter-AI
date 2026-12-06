@@ -256,6 +256,21 @@ fails the run with `internal error: <type>`; details go to the log, not to the u
 `after_seq=N` first receives the stored events after N, then live ones, so no event is lost or
 duplicated (ADR 0006).
 
+**WebSocket handshake:** browsers attach cookies to WebSockets opened by any page and CORS does
+not apply to them, so the API refuses a handshake whose `Origin` is not an allowed origin
+(cross-site WebSocket hijacking). Then it checks the access cookie and the run's owner (close
+codes 4401 and 4404). While streaming it re-reads the stored log every few seconds, so even a
+lost publish reaches the client.
+
+**Reports:** the API renders a finished run's report as one self-contained HTML file (escaped
+values, a Content Security Policy without scripts, screenshots embedded) and the same document
+as PDF with WeasyPrint, which may fetch nothing but those embedded images (ADR 0016).
+
+**Deleting data (NFR-20):** deleting a run's screenshots removes their rows and files; steps
+and bugs stay. Deleting a project removes its rows (cascade) and its runs' screenshot folders,
+and tells a run that is still executing to stop. A worker that can no longer store a step
+removes the file it just wrote, and a run whose project disappeared leaves no folder behind.
+
 ## 6. Deployment view
 
 ```mermaid

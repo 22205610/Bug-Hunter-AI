@@ -141,7 +141,13 @@ class TargetCredentials(BaseModel):
 
 
 def get_service(request: Request, user: CurrentUser, db: DbDep) -> ProjectService:
-    return ProjectService(ProjectRepository(db, user.id), request.app.state.cipher)
+    state = request.app.state
+    return ProjectService(
+        ProjectRepository(db, user.id),
+        state.cipher,
+        redis=state.redis,
+        screenshots=state.screenshots,
+    )
 
 
 Service = Annotated[ProjectService, Depends(get_service)]

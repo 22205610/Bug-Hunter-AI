@@ -16,6 +16,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import shutil
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -270,9 +271,18 @@ class Execution:
             await session.commit()
         if not payloads:
             log.warning("run was already finished elsewhere; %s not recorded", status.value)
+            if not await self._exists():
+                # Its project was deleted while it ran: leave no screenshot files behind.
+                await asyncio.to_thread(
+                    shutil.rmtree, self.d.config.screenshot_dir / str(self.run_id), True
+                )
         await publish_all(self.d.redis, payloads)
         log.info("run %s: %s", status.value, message or "")
         return status.value
+
+    async def _exists(self) -> bool:
+        async with self.d.sessions() as session:
+            return await session.get(TestRun, self.run_id) is not None
 
     async def _cleanup(self) -> None:
         with contextlib.suppress(Exception):

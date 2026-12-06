@@ -10,6 +10,7 @@ Start both with ``docker compose up -d postgres redis``.
 
 import os
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from argon2 import PasswordHasher
@@ -87,7 +88,7 @@ def clock() -> Clock:
 
 
 @pytest.fixture
-def settings(database_url: str) -> Settings:
+def settings(database_url: str, tmp_path: Path) -> Settings:
     return Settings(
         _env_file=None,
         environment="test",
@@ -96,6 +97,7 @@ def settings(database_url: str) -> Settings:
         redis_url=REDIS_URL,
         secret_key="test-secret-" + "k" * 40,
         credentials_key=CREDENTIALS_KEY,
+        screenshot_dir=tmp_path / "screenshots",
     )
 
 

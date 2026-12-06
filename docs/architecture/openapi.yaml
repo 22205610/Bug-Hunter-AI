@@ -18,6 +18,9 @@ info:
     **Live events** are not REST: `GET /api/ws/runs/{runId}` upgrades to a WebSocket that sends
     `RunEvent` messages (docs/architecture/schemas/run-event.schema.json). Clients reconnect with
     `?after_seq=N`; missed events can also be fetched from `GET /api/runs/{runId}/events`.
+    The handshake is refused (HTTP 403) unless the `Origin` is an allowed origin; then the
+    socket closes with 4401 (not logged in) or 4404 (no such run for this user), or with 1000
+    after the run's `run.finished` event (ADR 0006).
   license:
     name: MIT
     identifier: MIT
@@ -492,6 +495,11 @@ paths:
       responses:
         "204": { description: Deleted; bugs and steps remain without images }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The run has not finished yet
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
 
   /api/bugs/{bugId}:
     parameters: [{ $ref: "#/components/parameters/BugId" }]
@@ -539,10 +547,10 @@ paths:
       x-requirements: [FR-11, FR-3]
       responses:
         "200":
-          description: PNG image
+          description: JPEG image, as captured by the agent
           content:
-            image/png:
-              schema: { type: string, contentMediaType: image/png }
+            image/jpeg:
+              schema: { type: string, contentMediaType: image/jpeg }
         "404": { $ref: "#/components/responses/NotFound" }
 
 components:
@@ -840,6 +848,7 @@ components:
         items: { type: array, items: { $ref: "#/components/schemas/Bug" } }
         counts:
           type: object
+          description: Bugs of the whole run per severity, whatever the filters.
           required: [critical, high, medium, low]
           properties:
             critical: { type: integer }

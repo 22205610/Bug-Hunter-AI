@@ -1,6 +1,7 @@
 """Application settings, loaded from environment variables (and an optional .env file)."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -39,6 +40,10 @@ class Settings(BaseSettings):
     # --- Stored site credentials (FR-5): Fernet key(s), comma-separated, first encrypts.
     # No default: the API refuses to start without it (US-5).
     credentials_key: SecretStr | None = None
+
+    # --- Screenshots: the volume the worker writes to (data-model.md); the API serves and
+    # deletes them.
+    screenshot_dir: Path = Path("/data/screenshots")
 
     # --- Login rate limit (US-2: 10 failed logins within a minute -> HTTP 429) ---
     login_max_failures: int = Field(default=10, gt=0)

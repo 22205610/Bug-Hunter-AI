@@ -12,7 +12,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bughunter_db import Project, ProjectCredentials
+from bughunter_db import Project, ProjectCredentials, TestRun
+from bughunter_db.enums import RunStatus
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,12 @@ class ProjectRepository:
         self.session.add(project)
         await self.session.flush()
         return project
+
+    async def runs_of(self, project: Project) -> list[tuple[uuid.UUID, RunStatus]]:
+        result = await self.session.execute(
+            select(TestRun.id, TestRun.status).where(TestRun.project_id == self._owned(project))
+        )
+        return [(run_id, status) for run_id, status in result.all()]
 
     async def delete(self, project: Project) -> None:
         """Runs, steps, bugs, screenshots rows and events go with it (ON DELETE CASCADE)."""

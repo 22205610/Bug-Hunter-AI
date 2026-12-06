@@ -5,7 +5,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+import pytest
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bughunter_agent.models import (
@@ -127,3 +129,28 @@ async def test_only_the_running_status_is_reported_by_the_sink(
             await session.scalars(select(RunEvent.payload).where(RunEvent.run_id == run_id))
         ).all()
     assert [e["data"] for e in log] == [{"status": "running"}]
+
+
+async def test_a_step_that_cannot_be_stored_leaves_no_file(
+    sessions: Sessions, tmp_path: Path
+) -> None:
+    """The run was deleted with its project while the agent was in a step."""
+    sink, run_id = await sink_for(sessions, tmp_path)
+    async with sessions() as session:
+        await session.execute(delete(TestRun).where(TestRun.id == run_id))
+        await session.commit()
+
+    with pytest.raises(IntegrityError):
+        await sink.step_completed(
+            StepRecord(
+                index=1,
+                url_before="about:blank",
+                url_after="http://shop.test/",
+                action=None,
+                outcome=StepOutcome.SUCCESS,
+                duration_ms=5,
+                screenshot=b"\xff\xd8\xff\xd9",
+            )
+        )
+
+    assert not (tmp_path / str(run_id) / "0001.jpg").exists()

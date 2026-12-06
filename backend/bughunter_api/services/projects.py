@@ -6,6 +6,8 @@ Rules:
 - Credentials belong to a site too: when the site (scheme, host, port) changes they are
   deleted, so a test login is never typed into a different site.
 - Passwords are encrypted at rest and never returned; usernames are shown (FR-5).
+- Deleting a project deletes everything it produced (NFR-20): its rows go by ON DELETE
+  CASCADE, its screenshot files are removed, and a run still executing is told to stop.
 """
 
 import uuid
@@ -13,11 +15,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlsplit
 
+from redis.asyncio import Redis
 from sqlalchemy import func
 
 from bughunter_api.repositories.projects import ProjectRepository, ProjectRow
+from bughunter_api.screenshots import ScreenshotStore
 from bughunter_db import Project
 from bughunter_db.crypto import CredentialCipher
+from bughunter_db.enums import RunStatus
+from bughunter_db.runs import CANCEL_TTL_S, cancel_key
 
 __all__ = ["ProjectNotFoundError", "ProjectService", "ProjectView", "site_of"]
 
@@ -50,9 +56,18 @@ def site_of(url: str) -> tuple[str, str, int | None]:
 
 
 class ProjectService:
-    def __init__(self, repo: ProjectRepository, cipher: CredentialCipher) -> None:
+    def __init__(
+        self,
+        repo: ProjectRepository,
+        cipher: CredentialCipher,
+        *,
+        redis: Redis,
+        screenshots: ScreenshotStore,
+    ) -> None:
         self.repo = repo
         self.cipher = cipher
+        self.redis = redis
+        self.screenshots = screenshots
 
     def _view(self, row: ProjectRow) -> ProjectView:
         p, creds = row.project, row.credentials
@@ -117,8 +132,14 @@ class ProjectService:
 
     async def delete(self, project_id: uuid.UUID) -> None:
         row = await self._row(project_id)
+        runs = await self.repo.runs_of(row.project)
         await self.repo.delete(row.project)
         await self.repo.commit()
+        for run_id, status in runs:
+            if status is RunStatus.RUNNING:
+                # Stop the worker; its writes now fail and it cleans up after itself.
+                await self.redis.set(cancel_key(run_id), "1", ex=CANCEL_TTL_S)
+            self.screenshots.delete_run(run_id)
 
     async def confirm_consent(self, project_id: uuid.UUID, user_id: uuid.UUID) -> ProjectView:
         """Record who confirmed permission to test the site, and when (FR-6)."""

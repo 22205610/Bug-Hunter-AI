@@ -112,7 +112,8 @@ repeating any run.
 
 ## Local development (without Docker)
 
-Requirements: Python 3.12+, Node.js 24.15+.
+Requirements: Python 3.12+, Node.js 24.15+, and the Pango library for PDF reports
+(macOS: `brew install pango`; Debian/Ubuntu: `apt install libpango-1.0-0 libpangoft2-1.0-0`).
 
 ```bash
 make install     # venv, all Python packages (editable), npm deps, git hooks

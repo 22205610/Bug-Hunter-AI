@@ -78,59 +78,67 @@ class DbEventSink:
 
     async def step_completed(self, step: StepRecord) -> None:
         async with self.lock:
-            async with self.sessions() as session:
-                shot_id = None
-                if step.screenshot:
-                    stored = await asyncio.to_thread(
-                        screenshots.save,
-                        self.screenshot_dir,
-                        self.run_id,
-                        step.index,
-                        step.screenshot,
-                    )
-                    shot = Screenshot(
+            stored: screenshots.StoredScreenshot | None = None
+            try:
+                async with self.sessions() as session:
+                    shot_id = None
+                    if step.screenshot:
+                        stored = await asyncio.to_thread(
+                            screenshots.save,
+                            self.screenshot_dir,
+                            self.run_id,
+                            step.index,
+                            step.screenshot,
+                        )
+                        shot = Screenshot(
+                            run_id=self.run_id,
+                            path=stored.path,
+                            width=stored.width,
+                            height=stored.height,
+                            size_bytes=stored.size_bytes,
+                            sha256=stored.sha256,
+                        )
+                        session.add(shot)
+                        await session.flush()
+                        shot_id = shot.id
+                    row = Step(
                         run_id=self.run_id,
-                        path=stored.path,
-                        width=stored.width,
-                        height=stored.height,
-                        size_bytes=stored.size_bytes,
-                        sha256=stored.sha256,
+                        idx=step.index,
+                        url=step.url_before,
+                        action=step.action.model_dump(mode="json") if step.action else {},
+                        outcome=StepOutcome(step.outcome.value),
+                        error=step.error,
+                        duration_ms=step.duration_ms,
+                        screenshot_id=shot_id,
                     )
-                    session.add(shot)
+                    session.add(row)
                     await session.flush()
-                    shot_id = shot.id
-                row = Step(
-                    run_id=self.run_id,
-                    idx=step.index,
-                    url=step.url_before,
-                    action=step.action.model_dump(mode="json") if step.action else {},
-                    outcome=StepOutcome(step.outcome.value),
-                    error=step.error,
-                    duration_ms=step.duration_ms,
-                    screenshot_id=shot_id,
-                )
-                session.add(row)
-                await session.flush()
-                await session.execute(
-                    update(TestRun)
-                    .where(TestRun.id == self.run_id)
-                    .values(
-                        steps_count=TestRun.steps_count + 1,
-                        llm_calls=TestRun.llm_calls + step.llm_calls,
-                        invalid_llm_outputs=TestRun.invalid_llm_outputs + step.invalid_llm_outputs,
+                    await session.execute(
+                        update(TestRun)
+                        .where(TestRun.id == self.run_id)
+                        .values(
+                            steps_count=TestRun.steps_count + 1,
+                            llm_calls=TestRun.llm_calls + step.llm_calls,
+                            invalid_llm_outputs=TestRun.invalid_llm_outputs
+                            + step.invalid_llm_outputs,
+                        )
                     )
-                )
-                data: dict[str, Any] = {
-                    "index": step.index,
-                    "url": step.url_after,
-                    "action": row.action or {"type": "none"},
-                    "outcome": step.outcome.value,
-                    "duration_ms": max(0, step.duration_ms),
-                }
-                if shot_id is not None:
-                    data["screenshot_id"] = str(shot_id)
-                payload = self._event(session, "step.completed", data)
-                await session.commit()
+                    data: dict[str, Any] = {
+                        "index": step.index,
+                        "url": step.url_after,
+                        "action": row.action or {"type": "none"},
+                        "outcome": step.outcome.value,
+                        "duration_ms": max(0, step.duration_ms),
+                    }
+                    if shot_id is not None:
+                        data["screenshot_id"] = str(shot_id)
+                    payload = self._event(session, "step.completed", data)
+                    await session.commit()
+            except BaseException:
+                # Not recorded (e.g. the project was deleted meanwhile): no file without a row.
+                if stored is not None:
+                    (self.screenshot_dir / stored.path).unlink(missing_ok=True)
+                raise
             self.steps += 1
             self.step_ids[step.index] = row.id
             if shot_id is not None:

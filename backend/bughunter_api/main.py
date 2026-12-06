@@ -14,10 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from bughunter_api import __version__, errors
-from bughunter_api.api import auth, health, projects, runs
+from bughunter_api.api import auth, health, live, projects, results, runs
 from bughunter_api.config import Settings, get_settings
 from bughunter_api.csrf import csrf_middleware
 from bughunter_api.queue import ArqQueue, RunQueue
+from bughunter_api.screenshots import ScreenshotStore
 from bughunter_api.security import Passwords
 from bughunter_db import create_engine, session_factory
 from bughunter_db.crypto import CredentialCipher
@@ -56,6 +57,7 @@ def create_app(
     app.state.settings = settings
     app.state.passwords = passwords or Passwords()
     app.state.cipher = CredentialCipher(settings.credential_keys)
+    app.state.screenshots = ScreenshotStore(settings.screenshot_dir)
     app.state.clock = clock
     app.state.queue = queue  # None: an ARQ queue is opened in lifespan
     errors.install(app)
@@ -73,4 +75,6 @@ def create_app(
     app.include_router(auth.router, prefix="/api")
     app.include_router(projects.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")
+    app.include_router(results.router, prefix="/api")
+    app.include_router(live.router, prefix="/api")
     return app

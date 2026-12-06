@@ -51,7 +51,7 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-20 | Detect visual and layout problems | Story | Should | 5 | S3 | Done | FR-22, NFR-18 |
 | US-1 | Register an account | Story | Must | 2 | S4 | In progress (API done) | FR-1, NFR-8 |
 | US-2 | Log in and out securely | Story | Must | 3 | S4 | In progress (API done) | FR-2, NFR-9 |
-| US-3 | Keep my data isolated | Story | Must | 2 | S4 | In progress (projects and runs done; bugs follow) | FR-3 |
+| US-3 | Keep my data isolated | Story | Must | 2 | S4 | In progress (API done) | FR-3 |
 | US-4 | Manage projects | Story | Must | 3 | S4 | In progress (API done) | FR-4 |
 | US-5 | Store test credentials safely | Story | Should | 3 | S4 | In progress (API done) | FR-5, NFR-8 |
 | US-6 | Confirm permission to test | Story | Must | 2 | S4 | In progress (API done) | FR-6, NFR-11 |
@@ -59,11 +59,11 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-8 | Start a run in the background | Story | Must | 5 | S4 | In progress (API and worker done) | FR-8, FR-10, NFR-2 |
 | US-9 | Cancel a run | Story | Must | 3 | S4 | In progress (API and worker done) | FR-9, FR-10 |
 | T-6 | Structured JSON logging with run_id; orphaned-run recovery | Task | Should | 3 | S4 | Done | NFR-6, NFR-14 |
-| US-23 | Watch a run live | Story | Must | 8 | S5 | To do | FR-27, NFR-2 |
-| US-24 | Browse results | Story | Must | 5 | S5 | To do | FR-28 |
-| US-25 | Triage bugs | Story | Should | 2 | S5 | To do | FR-29 |
-| US-26 | Compare runs over time | Story | Should | 5 | S5 | To do | FR-30 |
-| US-27 | Export a report | Story | Should | 5 | S5 | To do | FR-31 |
+| US-23 | Watch a run live | Story | Must | 8 | S5 | In progress (API done) | FR-27, NFR-2 |
+| US-24 | Browse results | Story | Must | 5 | S5 | In progress (API done) | FR-28 |
+| US-25 | Triage bugs | Story | Should | 2 | S5 | In progress (API done) | FR-29 |
+| US-26 | Compare runs over time | Story | Should | 5 | S5 | In progress (API done) | FR-30 |
+| US-27 | Export a report | Story | Should | 5 | S5 | In progress (API done) | FR-31 |
 | T-5 | Accessibility pass (axe-core) and a 3-person usability test | Task | Should | 3 | S5 | To do | NFR-15, NFR-16 |
 | T-3 | Phase 7: test plan, E2E tests, bandit / npm audit, OWASP checklist | Task | Must | 8 | S6 | To do | NFR-8, NFR-9, NFR-10, NFR-13 |
 | US-29 | Measure the agent's quality | Story | Must | 8 | S6 | Done | FR-33, NFR-1, NFR-7, NFR-19 |

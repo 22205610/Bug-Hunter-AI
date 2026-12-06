@@ -46,6 +46,14 @@ class Client:
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read() or b"null")
 
+    def raw(self, path: str) -> tuple[int, str, bytes]:
+        """GET a non-JSON resource: status, content type, body."""
+        try:
+            with self.opener.open(self.base + path, timeout=60) as response:
+                return response.status, response.headers.get_content_type(), response.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, "", b""
+
 
 def expect(ok: bool, message: str) -> None:
     if not ok:
@@ -89,7 +97,29 @@ def main(wait_s: float = 300.0) -> None:
     expect(run["stats"]["steps"] >= 1, "no step was recorded")
     status, _ = client.call("POST", f"/api/runs/{run['id']}/cancel")
     expect(status == 409, f"cancelling a finished run returned {status}, not 409")
-    print("OK: the run went through the worker and finished")
+    check_results(client, run)
+    print("OK: the run went through the worker and finished; its results are served")
+
+
+def check_results(client: Client, run: dict[str, Any]) -> None:
+    """What the run left behind is readable through the API (step 5 endpoints)."""
+    base = f"/api/runs/{run['id']}"
+    _, events = client.call("GET", f"{base}/events")
+    seqs = [e["seq"] for e in events]
+    expect(seqs == list(range(1, len(seqs) + 1)), f"event log has gaps: {seqs}")
+    expect(events[-1]["type"] == "run.finished", "the event log does not end the run")
+    _, steps = client.call("GET", f"{base}/steps")
+    expect(steps["total"] == run["stats"]["steps"], "step count differs from the run's")
+    shot = steps["items"][0]["screenshot_id"]
+    expect(shot is not None, "step 1 has no screenshot")
+    status, kind, image = client.raw(f"/api/screenshots/{shot}")
+    expect(status == 200 and kind == "image/jpeg" and image[:2] == b"\xff\xd8", "screenshot")
+    _, bugs = client.call("GET", f"{base}/bugs")
+    expect(sum(bugs["counts"].values()) == run["stats"]["bugs"], "bug counts differ")
+    for fmt, magic in (("html", b"<!DOCTYPE html>"), ("pdf", b"%PDF-")):
+        status, _, body = client.raw(f"{base}/report?format={fmt}")
+        expect(status == 200 and body.startswith(magic), f"{fmt} report: HTTP {status}")
+    print(f"  {len(events)} events, {steps['total']} steps, {len(bugs['items'])} bugs, reports ok")
 
 
 if __name__ == "__main__":

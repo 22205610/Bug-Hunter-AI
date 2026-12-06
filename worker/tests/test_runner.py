@@ -12,12 +12,12 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bughunter_agent.models import BugCategory
 from bughunter_agent.providers import ConfigError
-from bughunter_db import Bug, RunEvent, Screenshot, Step, TestRun
+from bughunter_db import Bug, Project, RunEvent, Screenshot, Step, TestRun
 from bughunter_db.enums import RunStatus
 from bughunter_db.runs import cancel_key, channel, finish, heartbeat_key
 from bughunter_worker.config import WorkerConfig
@@ -460,3 +460,27 @@ def test_llm_notes_are_logged(caplog: pytest.LogCaptureFixture) -> None:
         build_llm({"LLM_FALLBACK_PROVIDERS": "gemini"}, "ollama")
 
     assert "gemini skipped: GEMINI_API_KEY is not set" in caplog.text
+
+
+async def test_deleting_the_project_mid_run_leaves_no_files(
+    shop: LiveServer, sessions: Sessions, redis: Redis, config: WorkerConfig
+) -> None:
+    """What the API does on project delete: rows go, the cancel flag is set."""
+    run_id = await new_run(sessions, shop.url)
+    hanging = HangingProvider()
+    job = asyncio.create_task(
+        execute_run(ctx(config, sessions, redis, FakeLLMs(hanging)), str(run_id))
+    )
+    await wait_for(lambda: asyncio.sleep(0, hanging.calls > 0))
+    assert any((config.screenshot_dir / str(run_id)).iterdir())  # step 1 was saved
+    async with sessions() as session:
+        run = await session.get(TestRun, run_id)
+        assert run is not None
+        await session.execute(delete(Project).where(Project.id == run.project_id))
+        await session.commit()
+
+    config.cancel_grace_s = 0
+    await redis.set(cancel_key(run_id), "1")
+    assert await job == "cancelled"  # what the job tried to record; nothing is left to record
+
+    assert not (config.screenshot_dir / str(run_id)).exists()

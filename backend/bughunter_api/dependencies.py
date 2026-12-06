@@ -1,7 +1,7 @@
 """Shared FastAPI dependencies: settings, database session, auth service, current user."""
 
 from collections.abc import AsyncIterator
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,8 +38,8 @@ async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 
 
-def get_auth(request: Request, db: DbDep, settings: SettingsDep) -> AuthService:
-    state = request.app.state
+def build_auth(state: Any, db: AsyncSession, settings: Settings) -> AuthService:
+    """The auth service for one database session (also used by the WebSocket handshake)."""
     secret = settings.secret_key.get_secret_value()
     return AuthService(
         UserRepository(db),
@@ -59,6 +59,10 @@ def get_auth(request: Request, db: DbDep, settings: SettingsDep) -> AuthService:
         secret=secret,
         clock=state.clock,
     )
+
+
+def get_auth(request: Request, db: DbDep, settings: SettingsDep) -> AuthService:
+    return build_auth(request.app.state, db, settings)
 
 
 AuthDep = Annotated[AuthService, Depends(get_auth)]
