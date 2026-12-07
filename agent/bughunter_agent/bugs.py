@@ -11,6 +11,7 @@ from bughunter_agent.models import (
     BugCategory,
     BugRecord,
     ClickAction,
+    FillAction,
     Finding,
     NavigateAction,
     ScrollAction,
@@ -56,18 +57,30 @@ def fingerprint(finding: Finding) -> str:
     return hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()  # an ID
 
 
-def repro_sentence(action: Action | None, label: str | None) -> str | None:
+def shown_value(text: str) -> str:
+    return text if len(text) <= 60 else f"{text[:40]}… ({len(text)} characters)"
+
+
+def repro_sentence(
+    action: Action | None, label: str | None, field_labels: Sequence[str] | None = None
+) -> str | None:
     name = f"'{short(label, 50)}'" if label else "the element"
     match action:
         case ClickAction():
             return f"Click {name}"
         case TypeAction():
-            shown = (
-                action.text
-                if len(action.text) <= 60
-                else f"{action.text[:40]}… ({len(action.text)} characters)"
+            return f"Type '{shown_value(action.text)}' into {name}" + (
+                " and submit the form" if action.submit else ""
             )
-            return f"Type '{shown}' into {name}" + (" and press Enter" if action.submit else "")
+        case FillAction():
+            labels = list(field_labels or [])
+            parts = [
+                f"'{short(labels[i], 40) if i < len(labels) and labels[i] else 'a field'}'"
+                f" with '{shown_value(item.value)}'"
+                for i, item in enumerate(action.fields)
+            ]
+            listed = ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1]
+            return f"Fill in {listed}" + (", then submit the form" if action.submit else "")
         case SelectAction():
             return f"Select '{action.option}' in {name}"
         case NavigateAction():
@@ -88,7 +101,7 @@ def reproduction_steps(history: Sequence[StepRecord], base_url: str) -> list[str
             continue
         if isinstance(step.action, NavigateAction):
             sentences = []  # a navigation is a fresh starting point
-        sentence = repro_sentence(step.action, step.target_label)
+        sentence = repro_sentence(step.action, step.target_label, step.field_labels)
         if sentence:
             sentences.append(sentence)
     if not sentences or not sentences[0].startswith("Open "):

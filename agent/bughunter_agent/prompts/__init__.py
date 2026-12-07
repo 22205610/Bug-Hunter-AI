@@ -13,6 +13,7 @@ from bughunter_agent.models import (
     BackAction,
     ClickAction,
     Element,
+    FillAction,
     FinishAction,
     NavigateAction,
     Observation,
@@ -22,7 +23,7 @@ from bughunter_agent.models import (
     TypeAction,
 )
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"  # v2: the fill action, unvisited pages and unsubmitted forms (ADR 0020)
 
 
 @cache
@@ -62,6 +63,10 @@ def system_prompt(
     )
 
 
+MAX_FRONTIER = 15  # pages listed as found but not visited
+MAX_FORMS = 8  # forms listed as never submitted
+
+
 def short(text: str, limit: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
@@ -97,9 +102,19 @@ def element_line(element: Element, observation: Observation) -> str:
     return f"{element.id} | {element.role} | {label} | {' '.join(details)}".rstrip(" |")
 
 
-def describe_action(action: Action | None, label: str | None = None) -> str:
+def describe_action(
+    action: Action | None, label: str | None = None, field_labels: Sequence[str] | None = None
+) -> str:
     target = f' "{short(label, 40)}"' if label else ""
     match action:
+        case FillAction():
+            labels = list(field_labels or [])
+            values = ", ".join(
+                f"{short(labels[i], 25) if i < len(labels) and labels[i] else item.element_id}="
+                f'"{short(item.value, 30)}"'
+                for i, item in enumerate(action.fields)
+            )
+            return f"fill {values}" + (" and submit" if action.submit else " (not submitted)")
         case ClickAction():
             return f"click {action.element_id}{target}"
         case TypeAction():
@@ -121,7 +136,7 @@ def describe_action(action: Action | None, label: str | None = None) -> str:
 
 def history_line(step: StepRecord) -> str:
     result = step.outcome.value + (f" ({short(step.error, 80)})" if step.error else "")
-    action = describe_action(step.action, step.target_label)
+    action = describe_action(step.action, step.target_label, step.field_labels)
     return f"{step.index}. {action} -> {result}, now {path_of(step.url_after)}"
 
 
@@ -135,6 +150,8 @@ def step_prompt(
     bug_titles: Sequence[str],
     unsubmitted: Mapping[str | None, Sequence[str]] | None = None,
     sign_in: bool = False,
+    frontier: Sequence[str] = (),
+    untested_forms: Sequence[str] = (),
 ) -> str:
     visited_paths = {path_of(u) for u in visited}
     unvisited = [
@@ -165,6 +182,8 @@ def step_prompt(
             if line
         ),
         unvisited=", ".join(dict.fromkeys(unvisited)) or "(none)",
+        frontier=", ".join(path_of(u) for u in frontier[:MAX_FRONTIER]) or "(none)",
+        forms="; ".join(untested_forms[:MAX_FORMS]) or "(none)",
         visited=", ".join(sorted(visited_paths)) or "(none)",
         history="\n".join(history_line(s) for s in history) or "(none yet)",
         bugs="; ".join(short(t, 60) for t in bug_titles) or "(none yet)",

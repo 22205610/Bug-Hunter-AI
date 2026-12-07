@@ -86,7 +86,9 @@ async def test_tour_of_the_buggy_shop_finds_the_planted_bugs(shop: str) -> None:
     assert not any(t.startswith("Page returns HTTP 500: GET /search") for t in found)
 
     val5 = validation[0]
-    assert val5.reproduction_steps[-1] == "2. Type 'it's' into 'Search products' and press Enter"
+    assert val5.reproduction_steps[-1] == (
+        "2. Type 'it's' into 'Search products' and submit the form"
+    )
     assert val5.reproduction_steps[0] == f"1. Open {shop}/products/3"
     assert val5.screenshot  # evidence for the report
     net2 = next(b for b in result.bugs if b.title.endswith("GET /products/4"))

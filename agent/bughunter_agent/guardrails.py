@@ -12,6 +12,7 @@ from bughunter_agent.credentials import PASSWORD, PLACEHOLDERS, USERNAME, has_pl
 from bughunter_agent.models import (
     Action,
     ClickAction,
+    FillAction,
     NavigateAction,
     Observation,
     SelectAction,
@@ -37,6 +38,18 @@ class Guard:
         """Return why the action is blocked, or ``None`` if it may run."""
         if isinstance(action, NavigateAction):
             return self._outside(urljoin(observation.url, action.url))
+        if isinstance(action, FillAction):
+            # Each field gets the checks a single typed value gets.
+            for item in action.fields:
+                reason = self.check(
+                    TypeAction(
+                        element_id=item.element_id, text=item.value, reasoning=action.reasoning
+                    ),
+                    observation,
+                )
+                if reason is not None:
+                    return reason
+            return None
         if not isinstance(action, ClickAction | TypeAction | SelectAction):
             return None
         element = observation.element(action.element_id)

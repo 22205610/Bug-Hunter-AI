@@ -19,6 +19,11 @@ from bughunter_agent.models import BugCategory, Finding, Severity
 from bughunter_agent.prompts import path_of, short
 
 CLEARLY_INVALID = {"invalid-email", "negative", "mismatch", "non-numeric", "huge-number", "empty"}
+# Whether such input did harm (a script ran, a query broke) cannot be read from the page text:
+# an escaped "<script>" looks the same as one that ran. Only the deterministic crash check
+# reports these; the judge's opinion about them is dropped (one false positive, ADR 0020).
+NOT_FOR_THE_JUDGE = {"script-like", "sql-like"}
+INJECTION_CLAIM = re.compile(r"\bxss\b|cross-site|script (?:injection|execut)|injection", re.I)
 ERROR_CUE = re.compile(
     r"\b(please|must|invalid|required|enter|cannot|can't|not|should|error|match|at least"
     r"|too (?:short|long|large|small|many|few)|only)\b",
@@ -97,6 +102,8 @@ class ValidationDetector(BaseDetector):
             blamed = next((i for i in edge if i.label and i.label.lower() in text), open_inputs[0])
             if blamed not in open_inputs:
                 continue  # the judge blames a field the page visibly rejected
+            if blamed.input_class in NOT_FOR_THE_JUDGE or INJECTION_CLAIM.search(text):
+                continue
             minimum = Severity.MEDIUM if blamed.input_class in CLEARLY_INVALID else Severity.LOW
             findings.append(
                 Finding(

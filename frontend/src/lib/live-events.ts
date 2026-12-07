@@ -7,7 +7,7 @@
 import type { RunStatus } from "./runs";
 
 export type Action = {
-  type: "click" | "type" | "select" | "navigate" | "back" | "scroll" | "finish" | "none";
+  type: "click" | "type" | "fill" | "select" | "navigate" | "back" | "scroll" | "finish" | "none";
   reasoning?: string;
   element_id?: string;
   text?: string;
@@ -15,6 +15,7 @@ export type Action = {
   option?: string;
   url?: string;
   direction?: "up" | "down";
+  fields?: readonly { element_id: string; value: string }[];
 };
 
 export type StepData = {
@@ -191,6 +192,11 @@ export function describeAction(action: Action): string {
       return `Clicked ${action.element_id ?? "an element"}`;
     case "type":
       return `Typed "${clip(action.text ?? "")}" into ${action.element_id ?? "a field"}${action.submit ? " and submitted" : ""}`;
+    case "fill": {
+      const fields = action.fields ?? [];
+      const what = fields.length === 1 ? "1 field" : `${fields.length} fields`;
+      return `Filled in ${what}${action.submit === false ? "" : " and submitted the form"}`;
+    }
     case "select":
       return `Chose "${clip(action.option ?? "")}" in ${action.element_id ?? "a list"}`;
     case "navigate":

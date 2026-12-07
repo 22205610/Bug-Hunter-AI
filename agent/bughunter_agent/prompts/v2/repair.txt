@@ -1,0 +1,2 @@
+Your previous reply was invalid: $errors
+Reply again with exactly one JSON object for a valid action, using only element IDs from the list.

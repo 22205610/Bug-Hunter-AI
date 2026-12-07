@@ -24,3 +24,4 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0017](0017-login-with-placeholders.md) | The agent logs in with placeholders; the password never reaches the LLM | Accepted |
 | [0018](0018-dashboard-calls-the-api-from-the-browser.md) | The dashboard calls the API from the browser, with generated types and a query cache | Accepted (rendering refined by 0019) |
 | [0019](0019-strict-csp-with-per-request-nonces.md) | A strict Content-Security-Policy with a nonce per page; pages render per request | Accepted |
+| [0020](0020-fill-action-and-coverage-lists.md) | A "fill" action, real form submission and coverage lists in the prompt | Accepted |

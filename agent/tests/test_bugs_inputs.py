@@ -145,7 +145,7 @@ def test_fingerprint_prefers_location_over_page_url() -> None:
         (
             TypeAction(element_id="e-000001", text="-3", submit=True, reasoning=R),
             "Quantity",
-            "Type '-3' into 'Quantity' and press Enter",
+            "Type '-3' into 'Quantity' and submit the form",
         ),
         (
             SelectAction(element_id="e-000001", option="Blue", reasoning=R),
@@ -267,6 +267,10 @@ def element(
         ("it's", element("Search"), "quote"),
         ("Zoë", element("Name"), "unicode"),
         ("hello", element("Name"), "valid"),
+        # Hints are whole words: "age" in "Message", "count" in "Account" are not numbers.
+        ("Where is my order?", element("Message (up to 500 characters)"), "valid"),
+        ("ann", element("Account name"), "valid"),
+        ("abc", element("Your age"), "non-numeric"),
     ],
 )
 def test_classify(value: str, el: Element, expected: str) -> None:

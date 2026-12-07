@@ -1,0 +1,18 @@
+Step $step of $max_steps ($steps_left steps and about $seconds_left seconds left).
+Current page: $url
+Title: $title
+$messages
+Interactive elements (id | role | label | details):
+$elements
+$pending
+Links on this page you have not visited yet: $unvisited
+Other pages found on the site but not visited yet: $frontier
+Forms not yet tested with an edge case: $forms
+Pages visited so far: $visited
+
+Recent steps:
+$history
+
+Bugs already found (do not chase these again): $bugs
+
+The screenshot of the current page is attached. Choose the next action.

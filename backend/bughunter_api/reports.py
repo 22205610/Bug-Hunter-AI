@@ -78,7 +78,14 @@ def describe(action: dict[str, Any]) -> str:
         "navigate": f"go to {action.get('url', '')}",
         "click": f"click {target}",
         "type": f"type {json.dumps(action.get('text', ''))} into {target}",
-        "select": f"select {json.dumps(action.get('value', ''))} in {target}",
+        "select": f"select {json.dumps(action.get('option', ''))} in {target}",
+        "fill": "fill "
+        + ", ".join(
+            f"{f.get('element_id')}={json.dumps(str(f.get('value', ''))[:60])}"
+            for f in action.get("fields") or []
+            if isinstance(f, dict)
+        )
+        + (" and submit" if action.get("submit", True) else ""),
         "scroll": f"scroll {action.get('direction', '')}",
         "back": "go back",
     }

@@ -7,7 +7,7 @@
   "required": ["type", "reasoning"],
   "properties": {
     "type": {
-      "enum": ["click", "type", "select", "navigate", "back", "scroll", "finish"]
+      "enum": ["click", "type", "select", "fill", "navigate", "back", "scroll", "finish"]
     },
     "reasoning": {
       "description": "One or two sentences: why this action, what it tests.",
@@ -52,6 +52,35 @@
         "option": { "type": "string", "minLength": 1, "maxLength": 500 }
       },
       "required": ["element_id", "option"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "type": { "const": "fill" },
+        "reasoning": true,
+        "test_intent": true,
+        "fields": {
+          "description": "Values for several fields of one form, in order (ADR 0020). A select gets one of its options, a checkbox or radio button \"true\" or \"false\", any other field the text to type.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "element_id": { "$ref": "#/$defs/elementId" },
+              "value": { "type": "string", "maxLength": 10000 }
+            },
+            "required": ["element_id", "value"],
+            "additionalProperties": false
+          }
+        },
+        "submit": {
+          "description": "Submit the form afterwards, with its own submit button when it has one.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "required": ["fields"],
       "additionalProperties": false
     },
     {

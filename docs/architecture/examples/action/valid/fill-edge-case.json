@@ -1,0 +1,11 @@
+{
+  "type": "fill",
+  "fields": [
+    { "element_id": "e-1a2b3c", "value": "Ada" },
+    { "element_id": "e-4d5e6f", "value": "ada@example.com" },
+    { "element_id": "e-7a8b9c", "value": "LONG_TEXT" }
+  ],
+  "submit": true,
+  "reasoning": "Name and email are valid; only the message is too long.",
+  "test_intent": "boundary"
+}

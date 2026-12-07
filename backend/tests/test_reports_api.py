@@ -234,7 +234,21 @@ class TestRules:
         ({"type": "navigate", "url": "http://a.test/"}, "go to http://a.test/"),
         ({"type": "click", "element_id": "e-1a2b3c"}, "click e-1a2b3c"),
         ({"type": "type", "element_id": "e-1", "text": 'a"b'}, 'type "a\\"b" into e-1'),
-        ({"type": "select", "element_id": "e-2", "value": "XL"}, 'select "XL" in e-2'),
+        ({"type": "select", "element_id": "e-2", "option": "XL"}, 'select "XL" in e-2'),
+        (
+            {
+                "type": "fill",
+                "fields": [
+                    {"element_id": "e-1", "value": "Ada"},
+                    {"element_id": "e-2", "value": "x" * 99},
+                ],
+            },
+            f'fill e-1="Ada", e-2="{"x" * 60}" and submit',
+        ),
+        (
+            {"type": "fill", "fields": [{"element_id": "e-1", "value": ""}], "submit": False},
+            'fill e-1=""',
+        ),
         ({"type": "scroll", "direction": "down"}, "scroll down"),
         ({"type": "back"}, "go back"),
         ({"type": "wait"}, "wait"),

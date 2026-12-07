@@ -24,8 +24,9 @@ Move = tuple[Any, ...]
 class Tour:
     """A scripted 'LLM' that follows moves, finding element IDs by label in the step prompt.
 
-    Moves: ("click", label), ("type", label, text, submit), ("go", path), ("scroll",),
-    ("back",), ("finish",). After the last move it scrolls (``then="scroll"``) or finishes."""
+    Moves: ("click", label), ("type", label, text, submit), ("fill", [(label, value), ...],
+    submit), ("go", path), ("scroll",), ("back",), ("finish",). After the last move it scrolls
+    (``then="scroll"``) or finishes."""
 
     def __init__(self, moves: list[Move], then: str = "finish") -> None:
         self.moves = list(moves)
@@ -41,6 +42,12 @@ class Tour:
         elif kind == "type":
             action |= {"element_id": element_id(prompt, args[0]), "text": args[1]}
             action["submit"] = args[2]
+        elif kind == "fill":
+            action["fields"] = [
+                {"element_id": element_id(prompt, label), "value": value}
+                for label, value in args[0]
+            ]
+            action["submit"] = args[1]
         elif kind == "go":
             action = {"type": "navigate", "url": urljoin(current_url(prompt), args[0])}
             action["reasoning"] = "Tour step."

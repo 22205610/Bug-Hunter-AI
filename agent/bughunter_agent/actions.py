@@ -19,6 +19,8 @@ from bughunter_agent import schemas
 from bughunter_agent.models import (
     Action,
     ClickAction,
+    Element,
+    FillAction,
     NavigateAction,
     Observation,
     SelectAction,
@@ -31,6 +33,7 @@ _VARIANT_REQUIRED = {
     "click": ["element_id"],
     "type": ["element_id", "text"],
     "select": ["element_id", "option"],
+    "fill": ["fields"],
     "navigate": ["url"],
     "scroll": ["direction"],
 }
@@ -62,9 +65,21 @@ def decoding_schema() -> dict[str, Any]:
         for name, spec in branch["properties"].items():
             if name in properties or name in top or spec is True:
                 continue
-            properties[name] = {"type": "string"} if "$ref" in spec else spec
+            properties[name] = _without_refs(spec)
     properties["test_intent"] = top["test_intent"]
     return {"type": "object", "properties": properties, "required": ["reasoning", "type"]}
+
+
+def _without_refs(spec: Any) -> Any:
+    """The spec with every ``$ref`` (only to string definitions here) as a plain string: the
+    flat schema has no ``$defs``, and decoding grammars do not follow references."""
+    if isinstance(spec, dict):
+        if "$ref" in spec:
+            return {"type": "string"}
+        return {key: _without_refs(value) for key, value in spec.items()}
+    if isinstance(spec, list):
+        return [_without_refs(value) for value in spec]
+    return spec
 
 
 def extract_json(text: str) -> str:
@@ -158,10 +173,59 @@ def semantic_errors(action: Action, observation: Observation, base_url: str) -> 
         is_text_field = element.tag in {"input", "textarea"} or element.role == "textbox"
         if isinstance(action, TypeAction) and not is_text_field:
             errors.append(f"element {action.element_id} ('{element.label}') is not a text field")
+    if isinstance(action, FillAction):
+        errors += fill_errors(action, observation)
     if isinstance(action, NavigateAction) and not same_origin(
         urljoin(observation.url, action.url), base_url
     ):
         errors.append(f"url {action.url} is outside {origin_of(base_url)}")
+    return errors
+
+
+CHECKABLE = {"checkbox", "radio"}
+TRUE_FALSE = {"true", "false"}
+
+
+def is_checkable(element: Element) -> bool:
+    return (element.type or "").lower() in CHECKABLE or element.role in CHECKABLE
+
+
+def fill_errors(action: FillAction, observation: Observation) -> list[str]:
+    """Every field exists, is enabled and takes the value given; all are in one form; that
+    form can be submitted when asked to (ADR 0020)."""
+    errors: list[str] = []
+    forms: set[str | None] = set()
+    seen: set[str] = set()
+    for item in action.fields:
+        element = observation.element(item.element_id)
+        if element is None:
+            errors.append(f"element_id {item.element_id} is not in the current observation")
+            continue
+        if item.element_id in seen:
+            errors.append(f"element {item.element_id} appears twice in 'fields'")
+        seen.add(item.element_id)
+        forms.add(element.form_id)
+        if element.disabled:
+            errors.append(f"element {item.element_id} ('{element.label}') is disabled")
+        elif element.options:
+            if item.value not in element.options:
+                errors.append(
+                    f"'{item.value}' is not one of {element.options} for {item.element_id}"
+                )
+        elif is_checkable(element):
+            if item.value.lower() not in TRUE_FALSE:
+                errors.append(
+                    f'{item.element_id} is a {element.type or element.role}: use "true" or "false"'
+                )
+        elif not (element.tag in {"input", "textarea"} or element.role == "textbox"):
+            errors.append(f"element {item.element_id} ('{element.label}') is not a form field")
+    if len(forms) > 1:
+        errors.append("all fields of one 'fill' must belong to the same form")
+    elif action.submit and forms == {None}:
+        errors.append(
+            "these fields are not in a form, so 'fill' cannot submit them; "
+            'use "submit": false, then click the button'
+        )
     return errors
 
 

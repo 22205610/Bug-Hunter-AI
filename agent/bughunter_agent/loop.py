@@ -34,6 +34,7 @@ from bughunter_agent.models import (
     BugCategory,
     BugRecord,
     ClickAction,
+    FillAction,
     Finding,
     FinishAction,
     NavigateAction,
@@ -45,7 +46,7 @@ from bughunter_agent.models import (
     TypeAction,
 )
 from bughunter_agent.planner import Decision, Planner
-from bughunter_agent.prompts import PROMPT_VERSION
+from bughunter_agent.prompts import PROMPT_VERSION, path_of, short
 from bughunter_agent.sinks import CancelToken, EventSink, MemorySink, NeverCancel, RedactingSink
 
 log = logging.getLogger(__name__)
@@ -157,6 +158,11 @@ class AgentLoop:
         # Typed values not submitted yet, per page and form: form IDs are positions on a page
         # (the header search is form-1 everywhere), so the page is part of the key.
         self.pending_inputs: dict[tuple[str, str | None], list[TypedInput]] = {}
+        # Forms seen per (page, form id), described for the prompt; and those submitted.
+        # Forms per page -> (path, what they are); which were sent, and which with an edge case.
+        self.forms_seen: dict[tuple[str, str], tuple[str, str]] = {}
+        self.forms_submitted: set[tuple[str, str]] = set()
+        self.forms_edge_tested: set[tuple[str, str]] = set()
         self.stats = RunStats()
         self.password_typed = False  # the saved login was used (ADR 0017)
         self._start = 0.0
@@ -237,6 +243,8 @@ class AgentLoop:
                             if inputs and page == page_of(snapshot.observation.url)
                         },
                         sign_in=self.credentials is not None and not self.password_typed,
+                        frontier=self._frontier(snapshot.observation.url),
+                        untested_forms=self._untested_forms(),
                     )
                 except LLMError as exc:  # a chain only raises once every provider failed
                     return RunStatus.FAILED, f"no LLM available: {exc}"
@@ -257,6 +265,13 @@ class AgentLoop:
             else None
         )
         label = target.label if target else None
+        field_labels = None
+        if isinstance(action, FillAction):
+            fields = [observation.element(f.element_id) for f in action.fields]
+            field_labels = [e.label if e else "" for e in fields]
+            target = fields[0]
+            form = observation.form_of(target) if target else None
+            label = form.name if form and form.name else None
         blocked = self.guard.check(action, observation)
         if blocked is not None:
             self.stats.blocked_actions += 1
@@ -267,6 +282,7 @@ class AgentLoop:
                     url_after=observation.url,
                     action=action,
                     target_label=label,
+                    field_labels=field_labels,
                     outcome=StepOutcome.BLOCKED,
                     error=blocked,
                     duration_ms=int((time.monotonic() - step_start) * 1000),
@@ -287,13 +303,17 @@ class AgentLoop:
             result = ActResult(StepOutcome.FAILED, recovered, result.duration_ms)
         if result.outcome is StepOutcome.FAILED:
             self.stats.failed_actions += 1
-        if (
-            isinstance(action, TypeAction)
-            and action.text == PASSWORD
-            and result.outcome is StepOutcome.SUCCESS
-        ):
+        typed = (
+            [action.text]
+            if isinstance(action, TypeAction)
+            else [f.value for f in action.fields]
+            if isinstance(action, FillAction)
+            else []
+        )
+        if PASSWORD in typed and result.outcome is StepOutcome.SUCCESS:
             self.password_typed = True
         self._track_links(after.observation, evidence)
+        self._track_forms(after.observation)
         submitted = self._track_inputs(action, observation, result.outcome)
         ctx = StepContext(
             step=index,
@@ -326,6 +346,7 @@ class AgentLoop:
             url_after=after.observation.url,
             action=action,
             target_label=label,
+            field_labels=field_labels,
             outcome=result.outcome,
             error=result.error,
             duration_ms=int((time.monotonic() - step_start) * 1000),
@@ -411,33 +432,93 @@ class AgentLoop:
         if outcome is not StepOutcome.SUCCESS:
             return []
         if isinstance(action, TypeAction):
-            element = observation.element(action.element_id)
-            if element is None:
-                return []
-            key = (page_of(observation.url), element.form_id)
-            pending = self.pending_inputs.setdefault(key, [])
-            pending[:] = [i for i in pending if i.element_id != element.id]
-            pending.append(
-                TypedInput(
-                    element_id=element.id,
-                    label=element.label,
-                    value=action.text,
-                    # The saved login is a valid value by definition, not an edge case to judge.
-                    input_class=VALID
-                    if action.text in PLACEHOLDERS
-                    else classify(action.text, element, pending),
-                    form_id=element.form_id,
-                    input_type=element.type,
-                )
-            )
-            if action.submit:
-                return self.pending_inputs.pop(key, [])
+            key = self._typed(action.element_id, action.text, observation)
+            if key is not None and action.submit:
+                return self._submitted(key)
+            return []
+        if isinstance(action, FillAction):
+            keys = [self._typed(f.element_id, f.value, observation) for f in action.fields]
+            if action.submit and keys and keys[-1] is not None:
+                return self._submitted(keys[-1])
             return []
         if isinstance(action, ClickAction):
             element = observation.element(action.element_id)
             if element is not None and element.form_id and element.role == "button":
-                return self.pending_inputs.pop((page_of(observation.url), element.form_id), [])
+                return self._submitted((page_of(observation.url), element.form_id))
         return []
+
+    def _typed(
+        self, element_id: str, value: str, observation: Observation
+    ) -> tuple[str, str | None] | None:
+        """Record one typed value as pending in its form; the form's key, or None."""
+        element = observation.element(element_id)
+        if element is None:
+            return None
+        key = (page_of(observation.url), element.form_id)
+        pending = self.pending_inputs.setdefault(key, [])
+        pending[:] = [i for i in pending if i.element_id != element.id]
+        pending.append(
+            TypedInput(
+                element_id=element.id,
+                label=element.label,
+                value=value,
+                # The saved login is a valid value by definition, not an edge case to judge.
+                input_class=VALID if value in PLACEHOLDERS else classify(value, element, pending),
+                form_id=element.form_id,
+                input_type=element.type,
+            )
+        )
+        return key
+
+    def _submitted(self, key: tuple[str, str | None]) -> list[TypedInput]:
+        page, form = key
+        inputs = self.pending_inputs.pop(key, [])
+        if form is not None:
+            self.forms_submitted.add((page, form))
+            if any(i.is_edge_case for i in inputs):
+                self.forms_edge_tested.add((page, form))
+        return inputs
+
+    def _track_forms(self, observation: Observation) -> None:
+        """Remember the forms on this page (not payment forms) for the 'never submitted' list."""
+        page = page_of(observation.url)
+        for form in observation.forms or []:
+            if form.is_payment or (page, form.id) in self.forms_seen:
+                continue
+            labels = [
+                e.label
+                for e in observation.elements
+                if e.form_id == form.id and e.role != "button" and e.label
+            ]
+            # Field labels say more to the model than a form's name (often its URL or id).
+            what = ", ".join(short(label, 20) for label in labels[:4]) or form.name or form.id
+            self.forms_seen[(page, form.id)] = (path_of(page), short(what, 60))
+
+    def _untested_forms(self) -> list[str]:
+        """Forms never sent with an edge case: first those sent only with valid values (the
+        model knows them and tends to move on), then those never sent. The same form on many
+        pages (one template) is listed once, and not at all once one copy had an edge case."""
+        done = {self.forms_seen[k][1] for k in self.forms_edge_tested if k in self.forms_seen}
+        valid_only: dict[str, str] = {}
+        never: dict[str, str] = {}
+        for key, (path, what) in self.forms_seen.items():
+            if what in done or key in self.forms_edge_tested:
+                continue
+            if key in self.forms_submitted:
+                valid_only.setdefault(what, f"{path}: {what} (sent only with valid values)")
+            elif what not in valid_only:
+                never.setdefault(what, f"{path}: {what} (never sent)")
+        return list(valid_only.values()) + [t for w, t in never.items() if w not in valid_only]
+
+    def _frontier(self, current: str) -> list[str]:
+        """Same-site pages linked from somewhere but never opened, in the order found."""
+        visited = {page_of(u) for u in self.visited} | {page_of(current)}
+        deny = self.guard.deny
+        return [
+            u
+            for u in self.run_ctx.links
+            if page_of(u) not in visited and not (deny and deny.search(path_of(u)))
+        ]
 
     @staticmethod
     async def _page_text(session: BrowserSession) -> str:

@@ -9,7 +9,7 @@ from bughunter_agent.models import Element
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 NUMBER = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 CONFIRM_LABEL = re.compile(r"confirm|repeat|again|re-?enter|verify", re.I)
-NUMERIC_HINT = re.compile(r"quantity|qty|amount|age|price|number|count", re.I)
+NUMERIC_HINT = re.compile(r"\b(?:quantity|qty|amount|age|price|number|count)\b", re.I)
 EMAIL_HINT = re.compile(r"e-?mail", re.I)
 
 VALID = "valid"

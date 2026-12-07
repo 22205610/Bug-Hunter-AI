@@ -625,7 +625,7 @@ export interface components {
          */
         "action.schema": {
             /** @enum {unknown} */
-            type: "click" | "type" | "select" | "navigate" | "back" | "scroll" | "finish";
+            type: "click" | "type" | "select" | "fill" | "navigate" | "back" | "scroll" | "finish";
             /** @description One or two sentences: why this action, what it tests. */
             reasoning: string;
             /**
@@ -659,6 +659,21 @@ export interface components {
             test_intent?: unknown;
             element_id: components["schemas"]["elementId"];
             option: string;
+        } | {
+            /** @constant */
+            type?: "fill";
+            reasoning?: unknown;
+            test_intent?: unknown;
+            /** @description Values for several fields of one form, in order (ADR 0020). A select gets one of its options, a checkbox or radio button "true" or "false", any other field the text to type. */
+            fields: {
+                element_id: components["schemas"]["elementId"];
+                value: string;
+            }[];
+            /**
+             * @description Submit the form afterwards, with its own submit button when it has one.
+             * @default true
+             */
+            submit: boolean;
         } | {
             /** @constant */
             type?: "navigate";

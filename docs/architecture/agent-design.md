@@ -112,7 +112,8 @@ Schema: [action.schema.json](schemas/action.schema.json). Valid and invalid exam
 | Action | Fields | Playwright |
 |---|---|---|
 | click | element_id | `locator.click()` |
-| type | element_id, text, submit? | `locator.fill(text)`, then `press("Enter")` if submit |
+| type | element_id, text, submit? | `locator.fill(text)`; if submit, the form's submit button (else `form.requestSubmit()`, else Enter outside a form) |
+| fill | fields (1–20 of element_id + value), submit (default true) | each field set by kind (text: `fill`, select: `select_option`, checkbox/radio: `set_checked`), then the form submitted as for `type` (ADR 0020) |
 | select | element_id, option | `locator.select_option(label=option)` |
 | navigate | url (absolute same-domain or path) | `page.goto()` |
 | back | — | `page.go_back()` |
@@ -124,7 +125,8 @@ All actions carry `reasoning` (≤ 500 chars, shown in the live log) and optiona
 
 **Validation pipeline:** extract JSON (tolerating Markdown code fences) → `json.loads` → schema
 validation → semantic checks (element exists and is enabled; `select.option` is one of the
-element's options; navigate URL is same-domain). Any failure produces a list of error messages
+element's options; navigate URL is same-domain; a `fill` names each field once, all in one
+form, with select values from the options and "true"/"false" for check boxes). Any failure produces a list of error messages
 for the repair prompt.
 
 ## 6. Edge-case input catalogue
@@ -169,6 +171,8 @@ Reply with exactly one JSON object matching this schema, and nothing else: {acti
 
 **Step prompt:** current observation JSON, the screenshot (image part), the last 8 steps as a
 compact list, bugs already found (titles only, to avoid re-reporting), and the steps and time left.
+Since prompt v2 (ADR 0020) it also lists up to 15 pages linked anywhere on the site but not visited
+yet, and up to 8 forms seen but never submitted, so the model spreads its steps over the site.
 In a run with a saved login it also reminds the model to sign in, until it has typed
 `{{password}}` (ADR 0017).
 
@@ -183,7 +187,9 @@ unreadable text, broken layout). Do not report design preferences. Reply as JSON
 **Logic judge prompt** (FR-23; only after a form submit with an edge-case input): input values
 and their classes, field constraints, the page text and messages after submission, plus the HTTP
 status. It asks: "Did the application accept clearly invalid input without an error message?"
-The answer uses the same findings schema.
+The answer uses the same findings schema. Since ADR 0020, findings that claim an injection or XSS
+problem, and findings blamed on script-like or SQL-like input, are dropped: the judge sees only
+text, so it cannot tell escaped markup from markup that ran.
 
 Every LLM call requests JSON output (`response_mime_type`/`responseSchema` for Gemini,
 `format` for Ollama) and uses temperature 0.2 for planning and 0 for judging.

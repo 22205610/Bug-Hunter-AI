@@ -19,6 +19,7 @@ from bughunter_agent.models import (
     Action,
     BackAction,
     ClickAction,
+    FillAction,
     NavigateAction,
     Observation,
     ScrollAction,
@@ -74,6 +75,8 @@ class Planner:
         seconds_left: float,
         unsubmitted: Mapping[str | None, Sequence[str]] | None = None,
         sign_in: bool = False,
+        frontier: Sequence[str] = (),
+        untested_forms: Sequence[str] = (),
     ) -> Decision:
         observation = snapshot.observation
         text = prompts.step_prompt(
@@ -85,6 +88,8 @@ class Planner:
             bug_titles=bug_titles,
             unsubmitted=unsubmitted,
             sign_in=sign_in,
+            frontier=frontier,
+            untested_forms=untested_forms,
         )
         messages: list[Message] = [Message("user", text, (snapshot.screenshot,))]
         decision = Decision(action=BackAction(reasoning="placeholder"))
@@ -165,11 +170,17 @@ LONG_TEXT = "LONG_TEXT"
 LONG_TEXT_LENGTH = 5_000
 
 
+def _expand(text: str) -> str:
+    return text.replace(LONG_TEXT, "A" * LONG_TEXT_LENGTH)[:10_000]
+
+
 def expand_placeholders(action: Action) -> Action:
     """``LONG_TEXT`` becomes 5000 characters: small models cannot write that much reliably."""
     if isinstance(action, TypeAction) and LONG_TEXT in action.text:
-        text = action.text.replace(LONG_TEXT, "A" * LONG_TEXT_LENGTH)[:10_000]
-        return action.model_copy(update={"text": text})
+        return action.model_copy(update={"text": _expand(action.text)})
+    if isinstance(action, FillAction) and any(LONG_TEXT in f.value for f in action.fields):
+        fields = [f.model_copy(update={"value": _expand(f.value)}) for f in action.fields]
+        return action.model_copy(update={"fields": fields})
     return action
 
 
@@ -189,6 +200,14 @@ def action_key(
             return ("type", action.element_id, what, action.submit)
         case SelectAction():
             return ("select", action.element_id, action.option)
+        case FillAction():
+            values = []
+            for item in action.fields:
+                element = observation.element(item.element_id) if observation else None
+                values.append(
+                    (item.element_id, classify(item.value, element) if element else item.value)
+                )
+            return ("fill", tuple(sorted(values)), action.submit)
         case NavigateAction():
             return ("navigate", urldefrag(urljoin(page_url, action.url)).url)
         case _:

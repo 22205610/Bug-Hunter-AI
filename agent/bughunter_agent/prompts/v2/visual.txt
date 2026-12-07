@@ -1,0 +1,4 @@
+Look at this screenshot of $url.
+Report only clear visual defects: overlapping text or elements, text or elements cut off or hidden, broken images (an empty box or broken-image icon), text that cannot be read (for example white on white), or a broken layout.
+Do not report design preferences, and do not report anything you are not sure about.
+Reply with exactly one JSON object: {"findings": [{"title": "short title", "description": "what is wrong and where", "severity": "high|medium|low", "confidence": 0.0 to 1.0}]}. Use {"findings": []} if the page looks fine.

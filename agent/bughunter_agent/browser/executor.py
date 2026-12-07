@@ -17,6 +17,7 @@ from bughunter_agent.models import (
     Action,
     BackAction,
     ClickAction,
+    FillAction,
     FinishAction,
     NavigateAction,
     ScrollAction,
@@ -105,7 +106,14 @@ async def _run(
             locator = await _locate(page, action.element_id, step)
             await locator.fill(credentials.resolve(action.text) if credentials else action.text)
             if action.submit:
-                await locator.press("Enter")
+                await _submit(locator)
+        case FillAction():
+            last: Locator | None = None
+            for item in action.fields:
+                last = await _locate(page, item.element_id, step)
+                await _set(last, credentials.resolve(item.value) if credentials else item.value)
+            if action.submit and last is not None:
+                await _submit(last)
         case SelectAction():
             await (await _locate(page, action.element_id, step)).select_option(label=action.option)
         case NavigateAction():
@@ -118,6 +126,42 @@ async def _run(
             await page.wait_for_timeout(300)
         case FinishAction():
             pass
+
+
+# The field's form: its own submit button if it has one (a person clicks it, and scripts may
+# listen to that click), else the form submitted as the browser would. ``requestSubmit`` runs
+# the browser's own validation, like a click. ``null``: the field is not in a form.
+SUBMIT_JS = """el => {
+  const form = el.form || el.closest('form');
+  if (!form) return null;
+  const button = form.querySelector(
+    'button[type=submit], input[type=submit], input[type=image], button:not([type])');
+  if (button && !button.disabled) { button.click(); return 'button'; }
+  form.requestSubmit();
+  return 'form';
+}"""
+
+
+async def _submit(field: Locator) -> None:
+    """Submit the form ``field`` belongs to. Enter submits a one-line field, but in a
+    multi-line text box it only adds a new line, so forms are submitted through the form."""
+    if await field.evaluate(SUBMIT_JS) is None:
+        await field.press("Enter")  # not in a form: Enter is all a user could do
+
+
+async def _set(field: Locator, value: str) -> None:
+    """Put ``value`` into the field as a user would: choose an option, tick or untick a
+    box, or type the text."""
+    kind = await field.evaluate(
+        "el => el.tagName === 'SELECT' ? 'select'"
+        " : (el.type === 'checkbox' || el.type === 'radio') ? 'check' : 'text'"
+    )
+    if kind == "select":
+        await field.select_option(label=value)
+    elif kind == "check":
+        await field.set_checked(value.strip().lower() == "true")
+    else:
+        await field.fill(value)
 
 
 def _first_line(exc: BaseException, credentials: Credentials | None = None) -> str:

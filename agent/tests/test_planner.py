@@ -182,6 +182,7 @@ def test_decoding_schema_is_a_flat_superset_of_the_strict_schema() -> None:
     props = decoding_schema()["properties"]
     assert list(props)[:2] == ["reasoning", "type"]  # think first, then act
     assert "oneOf" not in json.dumps(decoding_schema())
+    assert "$ref" not in json.dumps(decoding_schema())  # nothing to resolve: no $defs
 
 
 # --------------------------------------------------------------------------- planner

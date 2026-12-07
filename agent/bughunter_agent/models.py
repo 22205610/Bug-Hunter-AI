@@ -90,6 +90,19 @@ class SelectAction(_Action):
     option: str = Field(min_length=1, max_length=500)
 
 
+class FieldValue(Strict):
+    element_id: ElementId
+    value: str = Field(max_length=10_000)
+
+
+class FillAction(_Action):
+    """Several fields of one form in one step, then (usually) submit it (ADR 0020)."""
+
+    type: Literal["fill"] = "fill"
+    fields: list[FieldValue] = Field(min_length=1, max_length=20)
+    submit: bool = True
+
+
 class NavigateAction(_Action):
     type: Literal["navigate"] = "navigate"
     url: str = Field(pattern=r"^(https?://|/)", max_length=2048)
@@ -112,6 +125,7 @@ Action = Annotated[
     ClickAction
     | TypeAction
     | SelectAction
+    | FillAction
     | NavigateAction
     | BackAction
     | ScrollAction
@@ -220,6 +234,7 @@ class StepRecord(BaseModel):
     url_after: str
     action: Action | None
     target_label: str | None = None
+    field_labels: list[str] | None = None  # a fill action's fields, in order
     outcome: StepOutcome
     error: str | None = None
     duration_ms: int
