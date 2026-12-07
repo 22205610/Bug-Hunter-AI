@@ -106,24 +106,50 @@
   }
 
   // 4. Text that cannot be read: its colour is (almost) the background colour.
-  const rgba = (value) => (value.match(/[\d.]+/g) || []).map(Number);
+  // Colours are converted by drawing them, so every CSS format (rgb, oklch, lab, color())
+  // becomes sRGB; reading the numbers out of the text only works for rgb().
+  const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = (value) => {
+    paint.clearRect(0, 0, 1, 1);
+    paint.fillStyle = "rgba(0, 0, 0, 0)";
+    paint.fillStyle = value;
+    paint.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
   const luminance = ([r, g, b]) => {
     const lin = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   };
+  // The colour of the first layer under the text with a solid colour: what is painted below
+  // the text's centre (ancestors and positioned panels alike), or its ancestors when it is off
+  // screen. null when a picture or gradient is under it: what is behind the text is unknown.
+  const fill = (node) => {
+    const style = getComputedStyle(node);
+    if (style.backgroundImage !== "none") return null;
+    const c = rgba(style.backgroundColor);
+    return c[3] > 0.5 ? c : undefined;
+  };
   const background = (el) => {
-    for (let node = el; node; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      if (style.backgroundImage !== "none") return null; // cannot know what is behind the text
-      const c = rgba(style.backgroundColor);
-      if (c.length >= 3 && (c.length === 3 || c[3] > 0.5)) return c;
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const onScreen = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
+    const stack = onScreen ? document.elementsFromPoint(x, y) : [];
+    const at = stack.indexOf(el);
+    const layers = [];
+    if (at >= 0) layers.push(...stack.slice(at));
+    else for (let node = el; node; node = node.parentElement) layers.push(node);
+    for (const node of layers) {
+      const c = fill(node);
+      if (c !== undefined) return c;
     }
-    return [255, 255, 255];
+    return [255, 255, 255, 1];
   };
   for (const el of elements) {
     const fg = rgba(getComputedStyle(el).color);
     const bg = background(el);
-    if (!bg || fg.length < 3 || (fg.length === 4 && fg[3] < 0.1)) continue;
+    if (!bg || fg[3] < 0.1) continue;
     const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
     const contrast = (hi + 0.05) / (lo + 0.05);
     if (contrast < MIN_CONTRAST) {

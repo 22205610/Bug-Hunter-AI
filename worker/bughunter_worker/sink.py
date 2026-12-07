@@ -132,6 +132,8 @@ class DbEventSink:
                     }
                     if shot_id is not None:
                         data["screenshot_id"] = str(shot_id)
+                    if step.target_label:
+                        data["target"] = step.target_label[:200]  # shown in words in the UI
                     payload = self._event(session, "step.completed", data)
                     await session.commit()
             except BaseException:

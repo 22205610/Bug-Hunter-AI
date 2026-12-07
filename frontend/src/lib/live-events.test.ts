@@ -136,4 +136,32 @@ describe("describeAction", () => {
   ] as const)("%j", (action, text) => {
     expect(describeAction(action)).toBe(text);
   });
+
+describe("describeAction with the element's name", () => {
+  it.each([
+    [{ type: "click", element_id: "e-3fa2c1" }, "Sign in", 'Clicked "Sign in"'],
+    [{ type: "type", element_id: "e-1", text: "a@b.c", submit: true }, "Email", 'Typed "a@b.c" into "Email" and submitted'],
+    [{ type: "select", element_id: "e-2", option: "M" }, "Size", 'Chose "M" in "Size"'],
+    [{ type: "fill", fields: [{ element_id: "e-1", value: "x" }] }, "Contact", 'Filled in 1 field of "Contact" and submitted the form'],
+    [{ type: "click", element_id: "e-1" }, "x".repeat(100), `Clicked "${"x".repeat(59)}…"`],
+    [{ type: "navigate", url: "/cart" }, "Cart", "Went to /cart"],
+  ] as const)("%j named %s", (action, target, text) => {
+    expect(describeAction(action, target)).toBe(text);
+  });
+});
+
+describe("step events with a target", () => {
+  const step = (data: Record<string, unknown>) => ({
+    run_id: "3f1c2b8e-6a0d-4c7e-9b1a-2d4e6f8a0b1c",
+    seq: 2,
+    ts: "2026-12-05T10:00:04Z",
+    type: "step.completed",
+    data: { index: 1, url: "http://x/", action: { type: "click" }, outcome: "success", duration_ms: 1, ...data },
+  });
+  it("keeps a valid target and refuses a wrong one", () => {
+    expect(parseEvent(step({ target: "Sign in" }))).not.toBeNull();
+    expect(parseEvent(step({ target: 5 }))).toBeNull();
+    expect(parseEvent(step({ target: "x".repeat(201) }))).toBeNull();
+  });
+});
 });

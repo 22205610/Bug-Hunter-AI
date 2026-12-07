@@ -72,6 +72,29 @@ def kinds(found: list[LayoutIssue]) -> list[str]:
             [],
         ),
         ("<p style='color:#fff'>Transparent all the way down: white page</p>", ["invisible-text"]),
+        # Modern colour formats (Tailwind 4 writes oklch) are read as colours, not as numbers.
+        (
+            "<div style='background:oklch(0.21 0.03 265)'>"
+            "<p style='color:oklch(0.985 0.002 248)'>Light on dark, in oklch</p></div>",
+            [],
+        ),
+        (
+            "<div style='background:lab(15 2 -20)'>"
+            "<p style='color:color(srgb 1 1 1)'>Lab</p></div>",
+            [],
+        ),
+        (
+            "<div style='background:oklch(0.99 0 0)'>"
+            "<p style='color:oklch(0.97 0 0)'>Pale on pale, in oklch</p></div>",
+            ["invisible-text"],
+        ),
+        # A panel drawn behind the text without being its parent.
+        (
+            "<div style='position:relative;width:400px;height:80px'>"
+            "<div style='position:absolute;inset:0;background:#111'></div>"
+            "<p style='position:relative;color:#fafafa'>On a panel behind</p></div>",
+            [],
+        ),
     ],
 )
 async def test_layout_checks(

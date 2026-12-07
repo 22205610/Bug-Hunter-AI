@@ -102,7 +102,7 @@ describe("the run form (US-7)", () => {
     await openForm();
     const note = screen.getByRole("note");
     expect(note).toHaveTextContent("free tier, Google may use the data");
-    expect(note).toHaveTextContent("Ollama runs the model on your own machine and keeps the data local");
+    expect(note).toHaveTextContent("Ollama runs the model on your own computer and keeps the data there");
     expect(note).toHaveTextContent("saved site password is never sent to any model");
     await userEvent.click(screen.getByRole("radio", { name: /^Ollama/ }));
     expect(screen.queryByRole("note")).not.toBeInTheDocument();

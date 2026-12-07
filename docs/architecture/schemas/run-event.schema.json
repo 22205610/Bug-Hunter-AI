@@ -44,7 +44,12 @@
               "action": { "type": "object", "required": ["type"] },
               "outcome": { "enum": ["success", "failed", "blocked", "skipped"] },
               "duration_ms": { "type": "integer", "minimum": 0 },
-              "screenshot_id": { "type": "string", "format": "uuid" }
+              "screenshot_id": { "type": "string", "format": "uuid" },
+              "target": {
+                "description": "The name of the element acted on (its label, or the form's name for a fill), so the step can be shown in words.",
+                "type": "string",
+                "maxLength": 200
+              }
             }
           }
         }

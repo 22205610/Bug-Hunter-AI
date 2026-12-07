@@ -25,6 +25,8 @@ export type StepData = {
   outcome: "success" | "failed" | "blocked" | "skipped";
   duration_ms: number;
   screenshot_id?: string;
+  /** The element's name (or the form's, for a fill); older events do not have it. */
+  target?: string;
 };
 
 export type BugData = {
@@ -69,7 +71,8 @@ function validData(type: unknown, d: Record<string, unknown>): boolean {
         isString(d.action.type) &&
         OUTCOMES.includes(d.outcome as string) &&
         isCount(d.duration_ms) &&
-        (d.screenshot_id === undefined || UUID.test(String(d.screenshot_id)))
+        (d.screenshot_id === undefined || UUID.test(String(d.screenshot_id))) &&
+        (d.target === undefined || (isString(d.target) && d.target.length <= 200))
       );
     case "bug.found":
       return (
@@ -185,20 +188,25 @@ export function bugList(state: LiveState): LiveBug[] {
 
 const clip = (text: string, max = 80) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-/** One line for a step, e.g. `Typed "abc" into e-3fa2c1 and submitted`. */
-export function describeAction(action: Action): string {
+/**
+ * One line for a step, e.g. `Typed "abc" into "Email" and submitted`. The element is named by
+ * `target` when the event has it, else by its ID.
+ */
+export function describeAction(action: Action, target?: string): string {
+  const named = (fallback: string) => (target ? `"${clip(target, 60)}"` : (action.element_id ?? fallback));
   switch (action.type) {
     case "click":
-      return `Clicked ${action.element_id ?? "an element"}`;
+      return `Clicked ${named("an element")}`;
     case "type":
-      return `Typed "${clip(action.text ?? "")}" into ${action.element_id ?? "a field"}${action.submit ? " and submitted" : ""}`;
+      return `Typed "${clip(action.text ?? "")}" into ${named("a field")}${action.submit ? " and submitted" : ""}`;
     case "fill": {
       const fields = action.fields ?? [];
       const what = fields.length === 1 ? "1 field" : `${fields.length} fields`;
-      return `Filled in ${what}${action.submit === false ? "" : " and submitted the form"}`;
+      const form = target ? ` of "${clip(target, 60)}"` : "";
+      return `Filled in ${what}${form}${action.submit === false ? "" : " and submitted the form"}`;
     }
     case "select":
-      return `Chose "${clip(action.option ?? "")}" in ${action.element_id ?? "a list"}`;
+      return `Chose "${clip(action.option ?? "")}" in ${named("a list")}`;
     case "navigate":
       return `Went to ${clip(action.url ?? "a page", 120)}`;
     case "back":

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from bughunter_agent.models import (
     BugCategory,
     BugRecord,
+    ClickAction,
     RunStatus,
     Severity,
     StepOutcome,
@@ -87,6 +88,27 @@ async def test_a_step_without_screenshot_or_action(sessions: Sessions, tmp_path:
         "duration_ms": 0,
     }
     assert not any(tmp_path.iterdir())  # noqa: ASYNC240 - a test assertion
+
+
+async def test_a_step_event_names_its_target(sessions: Sessions, tmp_path: Path) -> None:
+    sink, run_id = await sink_for(sessions, tmp_path)
+
+    await sink.step_completed(
+        StepRecord(
+            index=1,
+            url_before="http://shop.test/",
+            url_after="http://shop.test/cart",
+            action=ClickAction(element_id="e-0a1b2c", reasoning="add"),
+            target_label="Add to cart " + "x" * 300,
+            outcome=StepOutcome.SUCCESS,
+            duration_ms=5,
+        )
+    )
+
+    async with sessions() as session:
+        payload = await session.scalar(select(RunEvent.payload).where(RunEvent.run_id == run_id))
+    assert payload is not None
+    assert payload["data"]["target"] == ("Add to cart " + "x" * 300)[:200]
 
 
 async def test_a_bug_seen_again_updates_its_occurrences(sessions: Sessions, tmp_path: Path) -> None:

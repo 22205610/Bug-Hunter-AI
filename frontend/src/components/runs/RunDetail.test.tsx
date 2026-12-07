@@ -42,7 +42,7 @@ describe("the run page", () => {
     expect(screen.getByText("Waiting for a free worker.")).toHaveAttribute("role", "status");
     expect(await screen.findByRole("link", { name: "← Demo shop" })).toHaveAttribute("href", `/projects/${project.id}`);
     expect(fact("Steps")).toBe("0 of at most 12");
-    expect(fact("AI model")).toBe("Ollama (local)");
+    expect(fact("AI model")).toBe("Ollama (on this computer)");
     expect(fact("Time limit")).toBe("2 min");
     expect(fact("Look for")).toBe("JavaScript errors, Layout problems");
     expect(fact("Focus")).toBe("checkout");

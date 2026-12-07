@@ -28,20 +28,28 @@ import {
 } from "@/lib/runs";
 
 const PROVIDERS: { id: Provider; label: string; hint: string }[] = [
-  { id: "gemini", label: "Gemini", hint: "Google's hosted model. Fast; the data leaves your machine." },
-  { id: "ollama", label: "Ollama", hint: "A model on your own machine. Slower; the data stays local." },
+  {
+    id: "gemini",
+    label: "Gemini (Google, online)",
+    hint: "Runs on Google's computers over the internet. Fast: a run takes a few minutes. What the agent sees of the site is sent to Google.",
+  },
+  {
+    id: "ollama",
+    label: "Ollama (on this computer)",
+    hint: "Runs on your own computer. Private: nothing leaves it. Much slower, and Ollama must be installed first.",
+  },
 ];
 
 /** US-7: what a free-tier hosted model may do with the data, and the local alternative. */
 export function GeminiNotice() {
   return (
     <div role="note" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      <p className="font-medium">Privacy: Gemini is a hosted Google service.</p>
+      <p className="font-medium">Privacy: Gemini runs on Google&apos;s computers, not on yours.</p>
       <p>
         On the free tier, Google may use the data it receives to improve its products: the
         page text, form labels and URLs the agent sees, and its reasoning. Use it only for sites
         without personal or confidential data, such as the demo shop. Ollama runs the model on
-        your own machine and keeps the data local. Your saved site password is never sent to any
+        your own computer and keeps the data there. Your saved site password is never sent to any
         model.
       </p>
     </div>

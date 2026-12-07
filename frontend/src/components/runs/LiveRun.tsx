@@ -27,7 +27,7 @@ function Screenshot({ id, step, baseUrl }: { id: string; step: StepData; baseUrl
   return (
     <figure className="flex flex-col gap-2">
       <ScreenshotImage id={id} alt={`The page ${step.url} after step ${step.index}`} baseUrl={baseUrl} />
-      <figcaption className="text-sm text-zinc-600">{`After step ${step.index}: ${describeAction(step.action)}`}</figcaption>
+      <figcaption className="text-sm text-zinc-600">{`After step ${step.index}: ${describeAction(step.action, step.target)}`}</figcaption>
     </figure>
   );
 }
@@ -81,7 +81,7 @@ function ActionLog({ steps }: { steps: StepData[] }) {
           <li key={step.index} className="flex flex-col gap-1 py-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium tabular-nums">Step {step.index}</span>
-              <span className="break-words">{describeAction(step.action)}</span>
+              <span className="break-words">{describeAction(step.action, step.target)}</span>
               {outcome && <Badge tone={step.outcome === "skipped" ? "neutral" : "warning"}>{outcome}</Badge>}
             </div>
             {step.action.reasoning && <p className="break-words text-zinc-600">{step.action.reasoning}</p>}

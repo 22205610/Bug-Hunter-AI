@@ -57,7 +57,7 @@ function Facts({ run, now }: { run: Run; now: number }) {
     ["Steps", `${run.stats.steps} of at most ${run.config.max_steps ?? 30}`],
     ["Bugs found", String(run.stats.bugs)],
     ["AI model calls", String(run.stats.llm_calls)],
-    ["AI model", run.config.llm_provider === "ollama" ? "Ollama (local)" : "Gemini (hosted)"],
+    ["AI model", run.config.llm_provider === "ollama" ? "Ollama (on this computer)" : "Gemini (Google, online)"],
     ["Time limit", `${Math.round((run.config.max_duration_s ?? 300) / 60)} min`],
     ["Look for", detectors.join(", ")],
     ...(run.config.focus ? [["Focus", run.config.focus] as [string, string]] : []),
