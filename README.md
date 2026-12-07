@@ -3,7 +3,12 @@
 > Enter a URL. An AI agent opens a real browser, explores the site like a human QA tester, and
 > reports the bugs it finds, with screenshots, reproduction steps and severity.
 
-**Status:** Phases 0–4 ✅ (agent core, `bughunter scan` and `bughunter evaluate`; [evaluation results](docs/evaluation/results.md)) · Phase 5 (backend API and worker) next. See the [roadmap](#roadmap) and [docs](docs/README.md).
+**Status:** the agent, API, worker and dashboard are complete and tested (1,700+ automated
+tests, CI on every push). Open: the final agent evaluation run and a usability test with three
+people. See the [roadmap](#roadmap) and [docs](docs/README.md).
+
+**Guides:** [using the dashboard](docs/guides/user-guide.md) ·
+[working on the code](docs/guides/developer-guide.md) · [the API](docs/guides/api.md)
 
 ## How it works
 
@@ -120,8 +125,8 @@ DEMO_BUGS=none .venv/bin/uvicorn bughunter_demo.main:create_app --factory --port
 ```
 
 **Latest results:** [docs/evaluation/results.md](docs/evaluation/results.md). On the demo shop, the
-agent found 48% of planted bugs per run against 40% for random clicking, with no false alarms
-on the clean shop, in about 2 minutes per run with Gemini.
+agent found 63% of planted bugs per completed run (56% of the holdout bugs) against 40% for
+random clicking, and every bug it reported was real, in about 3.5 minutes per run with Gemini.
 
 It reports recall (overall, per category, for the holdout bugs alone), precision, false
 positives per run, false alarms on the clean shop, mean time, the share of runs within five
@@ -184,7 +189,10 @@ GitHub Actions · pytest · Vitest
 
 Every push and PR runs, per package: **ruff** (lint and format), **mypy --strict**, **pytest** with
 ≥ 70% coverage, **eslint**, **tsc**, **Vitest** with ≥ 70% coverage, a production build, and a
-Docker Compose smoke test that boots the whole stack and probes it.
+Docker Compose job that boots the whole stack, runs a real test run through it, measures API
+latency (NFR-2) and runs the dashboard's end-to-end, accessibility (axe-core) and keyboard
+tests with Playwright. Security scans: **bandit**, **npm audit** and **pip-audit** (packages
+and images). What each test proves: the [test plan](docs/testing/test-plan.md).
 Pre-commit hooks (also enforced in CI) run ruff, actionlint, **gitleaks** secret scanning,
 private-key detection and file hygiene checks. **Dependabot** opens weekly grouped update PRs.
 
@@ -203,12 +211,12 @@ may use submitted data (screenshots and page content) to improve their models.
 - [x] Phase 2: Architecture and design
 - [x] Phase 3: Demo site with planted bugs
 - [x] Phase 4: Agent core
-- [ ] Phase 5: Backend API and worker
-- [ ] Phase 6: Frontend dashboard
-- [ ] Phase 7: QA of our own system
-- [ ] Phase 8: AI evaluation
-- [ ] Phase 9: Stretch goals
-- [ ] Phase 10: Documentation and delivery
+- [x] Phase 5: Backend API and worker
+- [x] Phase 6: Frontend dashboard
+- [x] Phase 7: QA of our own system ([test plan](docs/testing/test-plan.md), [security review](docs/security/review.md))
+- [ ] Phase 8: AI evaluation: recall 48% → 63%, precision 100%; final run and external-site test to do ([results](docs/evaluation/results.md))
+- [ ] Phase 9: Stretch goals (optional; not planned)
+- [ ] Phase 10: Documentation and delivery: guides done; presentation material to do
 
 ## License
 

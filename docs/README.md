@@ -12,8 +12,13 @@
 | Architecture | [REST API contract (OpenAPI 3.1)](architecture/openapi.yaml) | 2 |
 | Architecture | [JSON Schemas for actions, findings, observations, run events](architecture/schemas/) | 2 |
 | Demo site | [Demo shop and planted bugs](../demo-site/README.md) · [ground truth](../demo-site/planted_bugs.json) | 3 |
-| Evaluation | [Evaluation results: AI vs random baseline](evaluation/results.md) · [raw data](evaluation/2026-12-06-gemini/) | 4 |
+| Guides | [User guide: the dashboard from first visit to report](guides/user-guide.md) | 10 |
+| Guides | [Developer guide: how the parts fit, commands, common changes](guides/developer-guide.md) | 10 |
+| Guides | [API guide: rules, a curl walk-through, endpoints](guides/api.md) | 10 |
+| Evaluation | [Evaluation results: AI vs random baseline](evaluation/results.md) · raw data [2026-12-06](evaluation/2026-12-06-gemini/), [2026-12-07](evaluation/2026-12-07-gemini/) | 4, 8 |
 | Evaluation | [NFR-2: API latency and live events during a run](evaluation/nfr-2-latency.md) | 5 |
+| Evaluation | [NFR-3: memory use with a run in progress](evaluation/nfr-3-memory.md) | 7 |
+| Testing | [Test plan: levels, criteria, inventory, NFR traceability](testing/test-plan.md) | 7 |
 | Testing | [Dashboard end-to-end, accessibility and keyboard tests; usability test protocol](testing/dashboard-e2e.md) | 6 |
 | Security | [Security review: scans, OWASP Top 10:2025 checklist, open items](security/review.md) | 5 |
 | Decisions | [Architecture decision records](adr/README.md) | ongoing |
