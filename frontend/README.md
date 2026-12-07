@@ -13,6 +13,9 @@ npm test
 npm run api:types  # after changing docs/architecture/openapi.yaml
 ```
 
+`NEXT_PUBLIC_DEFAULT_LLM_PROVIDER` (`gemini` or `ollama`, set at build time) is the run form's
+default AI model; Docker Compose passes the worker's `LLM_PROVIDER`.
+
 ## Layout
 
 | Path | What |
@@ -24,6 +27,8 @@ npm run api:types  # after changing docs/architecture/openapi.yaml
 | `src/proxy.ts`, `src/lib/security-headers.ts` | The Content-Security-Policy with a nonce per page, and the other security headers ([ADR 0019](../docs/adr/0019-strict-csp-with-per-request-nonces.md)) |
 | `src/lib/projects.ts` | Projects: queries, changes, consent, the saved site login, and the checks before sending |
 | `src/components/projects/` | The project list, the new-project form and the project page (permission, site login, details, delete) |
+| `src/lib/runs.ts` | Runs: start, follow (polled while active), cancel, history; the run form's rules |
+| `src/components/runs/` | The run form (with the Gemini privacy notice), the run page and the run history |
 | `src/app/(app)/` | Pages for signed-in users, behind `AuthGuard` and `AppShell` |
 | `src/components/ui/` | Accessible form parts: `TextField`, `Button`, `FormError` |
-| `src/test/` | Test helpers: the mock API (MSW), an in-memory projects API, providers, a `next/navigation` stand-in |
+| `src/test/` | Test helpers: the mock API (MSW), an in-memory projects and runs API, providers, a `next/navigation` stand-in |

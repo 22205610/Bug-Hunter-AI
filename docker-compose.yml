@@ -96,6 +96,8 @@ services:
       context: ./frontend
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        # The run form starts with the provider the worker is configured with (US-7).
+        NEXT_PUBLIC_DEFAULT_LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
     ports:
       - "3000:3000"
     depends_on:

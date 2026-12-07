@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+import { RunHistory } from "@/components/runs/RunHistory";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { projectErrorMessage, useProject } from "@/lib/projects";
@@ -59,6 +60,7 @@ export function ProjectDetail() {
         {p.description && <p className="whitespace-pre-line text-zinc-700">{p.description}</p>}
         <p className="text-sm text-zinc-600">Created {formatDateTime(p.created_at)}</p>
       </header>
+      <RunHistory project={p} />
       <ConsentSection project={p} />
       <SiteLoginSection project={p} />
       <EditSection project={p} />

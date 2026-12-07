@@ -6,10 +6,11 @@ import { useFieldIds } from "./field";
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "type"> & {
   label: string;
   error?: string;
+  hint?: string;
 };
 
-export function CheckboxField({ label, error, ...input }: Props) {
-  const ids = useFieldIds(undefined, error);
+export function CheckboxField({ label, error, hint, ...input }: Props) {
+  const ids = useFieldIds(hint, error);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-2">
@@ -25,7 +26,9 @@ export function CheckboxField({ label, error, ...input }: Props) {
           {label}
         </label>
       </div>
-      <FieldText hintId={ids.hintId} error={error} errorId={ids.errorId} />
+      <div className="pl-6">
+        <FieldText hint={hint} hintId={ids.hintId} error={error} errorId={ids.errorId} />
+      </div>
     </div>
   );
 }

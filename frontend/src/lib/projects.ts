@@ -41,6 +41,7 @@ export function useProject(id: string) {
     queryKey: projectKeys.one(id),
     queryFn: () =>
       unwrap(client.GET("/api/projects/{projectId}", { params: { path: { projectId: id } } })),
+    enabled: id !== "", // e.g. a run page before the run (and so its project id) has loaded
   });
 }
 

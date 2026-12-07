@@ -1,7 +1,8 @@
 /**
- * An in-memory projects API for component tests (MSW handlers), with the API's rules: newest
- * first, paging, a new URL clears consent, a new site also removes the saved login, the
- * password is never returned. Tests read `db` to check what was stored.
+ * An in-memory projects and runs API for component tests (MSW handlers), with the API's rules:
+ * newest first, paging, a new URL clears consent, a new site also removes the saved login, the
+ * password is never returned, a run needs consent (409), only an active run can be cancelled
+ * (409). Tests read `db` / `runs` to check what was stored.
  */
 import { http, HttpResponse } from "msw";
 
@@ -16,6 +17,7 @@ export function fakeProjectsApi() {
   let clock = Date.parse("2026-12-07T10:00:00Z");
   const now = () => new Date((clock += 60_000)).toISOString();
   const calls: { method: string; path: string; body?: unknown }[] = [];
+  const runs = new Map<string, Schemas["Run"]>();
 
   /** What the API returns: everything but the password. */
   function out(stored: Stored): Schemas["Project"] {
@@ -43,11 +45,78 @@ export function fakeProjectsApi() {
     return project;
   }
 
+  const DEFAULT_CONFIG: Schemas["RunConfig"] = {
+    max_steps: 30,
+    max_duration_s: 300,
+    llm_provider: "gemini",
+    detectors: ["console", "network", "performance", "visual", "validation"],
+  };
+
+  function addRun(projectId: string, fields: Partial<Schemas["Run"]> = {}): Schemas["Run"] {
+    const run: Schemas["Run"] = {
+      id: crypto.randomUUID(),
+      project_id: projectId,
+      status: "queued",
+      config: DEFAULT_CONFIG,
+      created_at: now(),
+      started_at: null,
+      finished_at: null,
+      error: null,
+      stats: { steps: 0, bugs: 0, llm_calls: 0, llm_fallbacks: 0, invalid_llm_outputs: 0 },
+      ...fields,
+    };
+    runs.set(run.id, run);
+    return run;
+  }
+
   function record(method: string, path: string, body?: unknown) {
     calls.push({ method, path, body });
   }
 
+  const runNotFound = () => HttpResponse.json(problem(404, "Not Found", { detail: "Run not found." }), { status: 404 });
+
   const handlers = [
+    http.get(url("/api/projects/:id/runs"), ({ params, request }) => {
+      if (!db.has(String(params.id))) return notFound();
+      const q = new URL(request.url).searchParams;
+      const limit = Number(q.get("limit") ?? 20);
+      const offset = Number(q.get("offset") ?? 0);
+      const all = [...runs.values()]
+        .filter((r) => r.project_id === params.id)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return HttpResponse.json({ total: all.length, limit, offset, items: all.slice(offset, offset + limit) });
+    }),
+    http.post(url("/api/projects/:id/runs"), async ({ params, request }) => {
+      const project = db.get(String(params.id));
+      if (!project) return notFound();
+      const body = (await request.json()) as Schemas["RunConfig"];
+      record("POST", `/api/projects/${project.id}/runs`, body);
+      if (!project.has_consent) {
+        return HttpResponse.json(
+          problem(409, "Conflict", {
+            detail: "Confirm that you own this site or have permission to test it before starting a run.",
+          }),
+          { status: 409 },
+        );
+      }
+      return HttpResponse.json(addRun(project.id, { config: { ...DEFAULT_CONFIG, ...body } }), { status: 202 });
+    }),
+    http.get(url("/api/runs/:id"), ({ params }) => {
+      const run = runs.get(String(params.id));
+      return run ? HttpResponse.json(run) : runNotFound();
+    }),
+    http.post(url("/api/runs/:id/cancel"), ({ params }) => {
+      const run = runs.get(String(params.id));
+      if (!run) return runNotFound();
+      record("POST", `/api/runs/${run.id}/cancel`);
+      if (run.status !== "queued" && run.status !== "running") {
+        return HttpResponse.json(problem(409, "Conflict", { detail: "The run has already finished." }), {
+          status: 409,
+        });
+      }
+      Object.assign(run, { status: "cancelled", finished_at: now() });
+      return HttpResponse.json(run, { status: 202 });
+    }),
     http.get(url("/api/projects"), ({ request }) => {
       const q = new URL(request.url).searchParams;
       const limit = Number(q.get("limit") ?? 20);
@@ -125,5 +194,5 @@ export function fakeProjectsApi() {
     }),
   ];
 
-  return { db, add, calls, handlers };
+  return { db, add, runs, addRun, calls, handlers };
 }

@@ -55,14 +55,14 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-4 | Manage projects | Story | Must | 3 | S4 | In progress (API and dashboard done; E2E test to do) | FR-4 |
 | US-5 | Store test credentials safely | Story | Should | 3 | S4 | In progress (API, agent login and dashboard done; E2E test to do) | FR-5, NFR-8 |
 | US-6 | Confirm permission to test | Story | Must | 2 | S4 | In progress (API and dashboard done; E2E test to do) | FR-6, NFR-11 |
-| US-7 | Configure a run | Story | Must | 3 | S4 | In progress (API done) | FR-7, NFR-18, NFR-20 |
-| US-8 | Start a run in the background | Story | Must | 5 | S4 | In progress (API and worker done) | FR-8, FR-10, NFR-2 |
-| US-9 | Cancel a run | Story | Must | 3 | S4 | In progress (API and worker done) | FR-9, FR-10 |
+| US-7 | Configure a run | Story | Must | 3 | S4 | In progress (API and dashboard done; E2E test to do) | FR-7, NFR-18, NFR-20 |
+| US-8 | Start a run in the background | Story | Must | 5 | S4 | In progress (API, worker and dashboard done; E2E test to do) | FR-8, FR-10, NFR-2 |
+| US-9 | Cancel a run | Story | Must | 3 | S4 | In progress (API, worker and dashboard done; E2E test to do) | FR-9, FR-10 |
 | T-6 | Structured JSON logging with run_id; orphaned-run recovery | Task | Should | 3 | S4 | Done | NFR-6, NFR-14 |
 | US-23 | Watch a run live | Story | Must | 8 | S5 | In progress (API done) | FR-27, NFR-2 |
 | US-24 | Browse results | Story | Must | 5 | S5 | In progress (API done) | FR-28 |
 | US-25 | Triage bugs | Story | Should | 2 | S5 | In progress (API done) | FR-29 |
-| US-26 | Compare runs over time | Story | Should | 5 | S5 | In progress (API done) | FR-30 |
+| US-26 | Compare runs over time | Story | Should | 5 | S5 | In progress (API and dashboard run history done) | FR-30 |
 | US-27 | Export a report | Story | Should | 5 | S5 | In progress (API done) | FR-31 |
 | T-5 | Accessibility pass (axe-core) and a 3-person usability test | Task | Should | 3 | S5 | To do | NFR-15, NFR-16 |
 | T-3 | Phase 7: test plan, E2E tests, bandit / npm audit, OWASP checklist | Task | Must | 8 | S6 | In progress (scans and OWASP checklist done) | NFR-8, NFR-9, NFR-10, NFR-13 |
