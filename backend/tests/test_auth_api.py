@@ -476,6 +476,10 @@ class TestCors:
         assert response.headers["access-control-allow-origin"] == ORIGIN
         assert response.headers["access-control-allow-credentials"] == "true"
 
+    async def test_the_frontend_can_read_retry_after(self, client: AsyncClient) -> None:
+        response = await client.post("/api/auth/login", json=creds(), headers={"Origin": ORIGIN})
+        assert response.headers["access-control-expose-headers"] == "Retry-After"
+
     async def test_a_csrf_rejection_is_readable_by_the_frontend(self, client: AsyncClient) -> None:
         response = await client.post("/api/auth/logout", headers={"Origin": ORIGIN})
         assert response.status_code == 403

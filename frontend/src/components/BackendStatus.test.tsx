@@ -11,7 +11,7 @@ describe("BackendStatus", () => {
   });
 
   it("shows version and environment when the backend is online", async () => {
-    const check = async () => ({ status: "ok" as const, version: "0.1.0", environment: "test" });
+    const check = async () => ({ status: "ok" as const, version: "0.1.0", environment: "test" as const });
     render(<BackendStatus check={check} />);
 
     expect(await screen.findByText(/Backend online · v0.1.0 \(test\)/)).toBeInTheDocument();

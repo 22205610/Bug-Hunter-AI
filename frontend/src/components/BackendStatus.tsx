@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { fetchHealth, type HealthResponse } from "@/lib/api";
+import { fetchHealth, type HealthResponse } from "@/lib/api/health";
 
 type State =
   | { kind: "loading" }

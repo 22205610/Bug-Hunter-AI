@@ -71,6 +71,8 @@ def create_app(
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # Not CORS-safelisted: without this the dashboard cannot read how long to wait (429, 503).
+        expose_headers=["Retry-After"],
     )
     app.add_middleware(SecurityHeaders)  # outermost: every response, errors included
     app.include_router(health.router, prefix="/api")

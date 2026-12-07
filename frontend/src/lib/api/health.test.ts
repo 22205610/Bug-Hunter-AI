@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fetchHealth } from "./api";
+import { fetchHealth } from "./health";
 
 function mockFetch(body: unknown, init: { status?: number } = {}) {
   return vi.fn(async () => new Response(JSON.stringify(body), { status: init.status ?? 200 }));
@@ -16,7 +16,7 @@ describe("fetchHealth", () => {
   });
 
   it("strips trailing slashes from the base URL", async () => {
-    const fetchImpl = mockFetch({ status: "ok", version: "1", environment: "x" });
+    const fetchImpl = mockFetch({ status: "ok", version: "1", environment: "test" });
 
     await fetchHealth("http://api.test//", fetchImpl);
 
@@ -29,7 +29,7 @@ describe("fetchHealth", () => {
     );
   });
 
-  it.each([null, "ok", { status: "down", version: "1", environment: "x" }, { status: "ok" }])(
+  it.each([null, "ok", { status: "down", version: "1", environment: "test" }, { status: "ok" }, { status: "ok", version: "1", environment: "x" }])(
     "rejects an unexpected body: %j",
     async (body) => {
       await expect(fetchHealth("http://api.test", mockFetch(body))).rejects.toThrow(

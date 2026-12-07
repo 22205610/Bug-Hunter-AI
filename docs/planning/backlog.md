@@ -49,8 +49,8 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-21 | Detect input-validation and logic problems | Story | Must | 5 | S3 | Done | FR-23 |
 | US-22 | Get clear, deduplicated bug reports | Story | Must | 5 | S3 | Done | FR-24, FR-25, FR-26 |
 | US-20 | Detect visual and layout problems | Story | Should | 5 | S3 | Done | FR-22, NFR-18 |
-| US-1 | Register an account | Story | Must | 2 | S4 | In progress (API done) | FR-1, NFR-8 |
-| US-2 | Log in and out securely | Story | Must | 3 | S4 | In progress (API done) | FR-2, NFR-9 |
+| US-1 | Register an account | Story | Must | 2 | S4 | In progress (API and dashboard done; E2E test to do) | FR-1, NFR-8 |
+| US-2 | Log in and out securely | Story | Must | 3 | S4 | In progress (API and dashboard done; E2E test to do) | FR-2, NFR-9 |
 | US-3 | Keep my data isolated | Story | Must | 2 | S4 | In progress (API done) | FR-3 |
 | US-4 | Manage projects | Story | Must | 3 | S4 | In progress (API done) | FR-4 |
 | US-5 | Store test credentials safely | Story | Should | 3 | S4 | In progress (API and agent login done) | FR-5, NFR-8 |

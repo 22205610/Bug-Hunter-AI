@@ -1,15 +1,15 @@
-export type HealthResponse = {
-  status: "ok";
-  version: string;
-  environment: string;
-};
+import { API_URL, type Schemas } from "./client";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export type HealthResponse = Schemas["Health"];
 
 function isHealthResponse(value: unknown): value is HealthResponse {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
-  return v.status === "ok" && typeof v.version === "string" && typeof v.environment === "string";
+  return (
+    v.status === "ok" &&
+    typeof v.version === "string" &&
+    ["development", "test", "production"].includes(v.environment as string)
+  );
 }
 
 /** Fetch backend liveness. Throws on network errors, non-2xx responses or an unexpected body. */
