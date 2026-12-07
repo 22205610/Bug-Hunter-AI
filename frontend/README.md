@@ -30,6 +30,8 @@ default AI model; Docker Compose passes the worker's `LLM_PROVIDER`.
 | `src/lib/runs.ts` | Runs: start, follow (polled while active), cancel, history; the run form's rules |
 | `src/lib/live-events.ts`, `src/lib/live.ts` | The live view (US-23): run events checked and applied in `seq` order; the WebSocket with replay from the last event, gap filling over REST and reconnecting ([ADR 0006](../docs/adr/0006-live-events-pubsub-with-replay.md)) |
 | `src/components/runs/` | The run form (with the Gemini privacy notice), the run page with its live view (latest screenshot, action log, bug counter) and the run history |
+| `src/lib/results.ts` | A finished run's results: bugs, triage and precision, comparison, report download, screenshot deletion; filtering and evidence labels |
+| `src/components/results/` | The results on the run page (counts, filters, triage, compare, report, delete screenshots) and the bug page |
 | `src/app/(app)/` | Pages for signed-in users, behind `AuthGuard` and `AppShell` |
 | `src/components/ui/` | Accessible form parts: `TextField`, `Button`, `FormError` |
 | `src/test/` | Test helpers: the mock API (MSW), an in-memory projects and runs API (with a run's live WebSocket), providers, a `next/navigation` stand-in |

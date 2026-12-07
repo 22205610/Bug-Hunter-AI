@@ -18,6 +18,11 @@ import {
   type Run,
 } from "@/lib/runs";
 
+import { CompareRuns } from "@/components/results/CompareRuns";
+import { DeleteScreenshots } from "@/components/results/DeleteScreenshots";
+import { ReportActions } from "@/components/results/ReportActions";
+import { RunResults } from "@/components/results/RunResults";
+
 import { LiveRun } from "./LiveRun";
 import { RunStatusBadge } from "./RunStatusBadge";
 
@@ -131,11 +136,16 @@ export function RunDetail() {
         )}
       </header>
       {active && <CancelButton run={r} />}
+      {/* Once the run has finished, its results come first (US-24..27). */}
+      {!active && <RunResults runId={r.id} />}
+      {!active && <CompareRuns run={r} />}
+      {!active && <ReportActions runId={r.id} />}
       <LiveRun key={r.id} runId={r.id} />
       <section aria-labelledby="facts-heading" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-5">
         <h2 id="facts-heading" className="text-lg font-semibold">Summary</h2>
         <Facts run={r} now={now} />
       </section>
+      {!active && <DeleteScreenshots runId={r.id} />}
     </div>
   );
 }

@@ -133,7 +133,7 @@ describe("the live view (US-23)", () => {
 
   it("says the view is unavailable for a run it may not see (4404)", async () => {
     renderWithApi(<LiveRun runId={crypto.randomUUID()} />);
-    expect(await screen.findByText("The live view is unavailable. The summary above still updates.")).toBeInTheDocument();
+    expect(await screen.findByText("The live view is unavailable. The run summary below still updates.")).toBeInTheDocument();
   });
 
   it("renews an expired session, then reconnects (4401)", async () => {
@@ -154,7 +154,7 @@ describe("the live view (US-23)", () => {
       http.post(url("/api/auth/refresh"), () => HttpResponse.json(problem(401, "Unauthorized"), { status: 401 })),
     );
     renderWithApi(<LiveRun runId={runId} />);
-    expect(await screen.findByText("The live view is unavailable. The summary above still updates.")).toBeInTheDocument();
+    expect(await screen.findByText("The live view is unavailable. The run summary below still updates.")).toBeInTheDocument();
     expect(api.live.connections).toHaveLength(1);
   });
 

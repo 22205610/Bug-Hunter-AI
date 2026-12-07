@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-
 import { Badge } from "@/components/ui/Badge";
 import { useApi } from "@/lib/api/provider";
 import { useLiveRun, type Connection, type SocketLike } from "@/lib/live";
@@ -13,45 +11,23 @@ import {
   type LiveState,
   type StepData,
 } from "@/lib/live-events";
+import { CATEGORY_TEXT, SEVERITY_TEXT, SEVERITY_TONE } from "@/lib/results";
+
+import { ScreenshotImage } from "./ScreenshotImage";
 
 const CONNECTION_TEXT: Record<Connection, string | null> = {
   connecting: "Connecting to the live view…",
   live: "Live",
   reconnecting: "Connection lost. Reconnecting; nothing will be missed.",
   ended: null,
-  unavailable: "The live view is unavailable. The summary above still updates.",
-};
-
-const SEVERITY_TONE = { critical: "bad", high: "bad", medium: "warning", low: "neutral" } as const;
-const SEVERITY_TEXT = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };
-const CATEGORY_TEXT = {
-  console: "JavaScript",
-  network: "HTTP",
-  performance: "Speed",
-  visual: "Layout",
-  validation: "Validation",
+  unavailable: "The live view is unavailable. The run summary below still updates.",
 };
 
 function Screenshot({ id, step, baseUrl }: { id: string; step: StepData; baseUrl: string }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const caption = `After step ${step.index}: ${describeAction(step.action)}`;
   return (
     <figure className="flex flex-col gap-2">
-      {failed === id ? (
-        <div className="flex aspect-video items-center justify-center rounded-md border border-dashed border-zinc-300 text-sm text-zinc-600">
-          Screenshot unavailable
-        </div>
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- served by the API with the session cookie
-        <img
-          key={id}
-          src={`${baseUrl}/api/screenshots/${id}`}
-          alt={`The page ${step.url} after step ${step.index}`}
-          className="w-full rounded-md border border-zinc-200"
-          onError={() => setFailed(id)}
-        />
-      )}
-      <figcaption className="text-sm text-zinc-600">{caption}</figcaption>
+      <ScreenshotImage id={id} alt={`The page ${step.url} after step ${step.index}`} baseUrl={baseUrl} />
+      <figcaption className="text-sm text-zinc-600">{`After step ${step.index}: ${describeAction(step.action)}`}</figcaption>
     </figure>
   );
 }
