@@ -3,10 +3,16 @@
  * newest first, paging, a new URL clears consent, a new site also removes the saved login, the
  * password is never returned, a run needs consent (409), only an active run can be cancelled
  * (409). Tests read `db` / `runs` to check what was stored.
+ *
+ * Live events: `emit()` stores an event with the next seq and pushes it to the run's open
+ * sockets (`publish: false` stores it only, like a missed publish). The socket replays stored
+ * events after `?after_seq=`, closes with 1000 after `run.finished`, 4404 for an unknown run and
+ * 4401 while `liveAuth` is false; `dropSockets()` breaks every open connection (1012).
  */
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, ws } from "msw";
 
 import type { Schemas } from "@/lib/api/client";
+import type { RunEvent } from "@/lib/live-events";
 
 import { problem, url } from "./msw";
 
@@ -18,6 +24,33 @@ export function fakeProjectsApi() {
   const now = () => new Date((clock += 60_000)).toISOString();
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const runs = new Map<string, Schemas["Run"]>();
+  const events = new Map<string, RunEvent[]>();
+  type Client = { send: (data: string) => void; close: (code?: number) => void };
+  const sockets = new Map<string, Set<Client>>();
+  const live = { auth: true, connections: [] as { runId: string; afterSeq: number }[] };
+
+  /** MSW closes at once and drops messages not yet delivered; a real server sends them first. */
+  function closeLater(client: Client, code: number) {
+    setTimeout(() => client.close(code), 0);
+  }
+
+  function emit(runId: string, type: RunEvent["type"], data: object, { publish = true } = {}): RunEvent {
+    const log = events.get(runId) ?? [];
+    const event = { run_id: runId, seq: log.length + 1, ts: new Date().toISOString(), type, data } as RunEvent;
+    events.set(runId, [...log, event]);
+    if (publish) {
+      for (const client of sockets.get(runId) ?? []) {
+        client.send(JSON.stringify(event));
+        if (type === "run.finished") closeLater(client, 1000);
+      }
+    }
+    return event;
+  }
+
+  function dropSockets() {
+    for (const clients of sockets.values()) for (const client of [...clients]) client.close(1012);
+    sockets.clear();
+  }
 
   /** What the API returns: everything but the password. */
   function out(stored: Stored): Schemas["Project"] {
@@ -75,7 +108,28 @@ export function fakeProjectsApi() {
 
   const runNotFound = () => HttpResponse.json(problem(404, "Not Found", { detail: "Run not found." }), { status: 404 });
 
+  const liveLink = ws.link("ws://api.test/api/ws/runs/:id");
+
   const handlers = [
+    liveLink.addEventListener("connection", ({ client, params }) => {
+      const runId = String(params.id);
+      const afterSeq = Number(new URL(String(client.url)).searchParams.get("after_seq") ?? 0);
+      live.connections.push({ runId, afterSeq });
+      if (!live.auth) return client.close(4401, "not logged in");
+      if (!runs.has(runId)) return client.close(4404, "run not found");
+      const replay = (events.get(runId) ?? []).filter((e) => e.seq > afterSeq);
+      for (const event of replay) client.send(JSON.stringify(event));
+      if ((events.get(runId) ?? []).some((e) => e.type === "run.finished")) return closeLater(client, 1000);
+      const set = sockets.get(runId) ?? new Set<Client>();
+      set.add(client);
+      sockets.set(runId, set);
+      client.addEventListener("close", () => set.delete(client));
+    }),
+    http.get(url("/api/runs/:id/events"), ({ params, request }) => {
+      if (!runs.has(String(params.id))) return runNotFound();
+      const afterSeq = Number(new URL(request.url).searchParams.get("after_seq") ?? 0);
+      return HttpResponse.json((events.get(String(params.id)) ?? []).filter((e) => e.seq > afterSeq));
+    }),
     http.get(url("/api/projects/:id/runs"), ({ params, request }) => {
       if (!db.has(String(params.id))) return notFound();
       const q = new URL(request.url).searchParams;
@@ -194,5 +248,5 @@ export function fakeProjectsApi() {
     }),
   ];
 
-  return { db, add, runs, addRun, calls, handlers };
+  return { db, add, runs, addRun, calls, handlers, events, emit, live, dropSockets };
 }

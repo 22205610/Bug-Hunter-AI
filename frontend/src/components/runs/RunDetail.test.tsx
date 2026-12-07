@@ -59,7 +59,7 @@ describe("the run page", () => {
       stats: { ...run.stats, steps: 3, llm_calls: 3 },
     });
     expect(await screen.findByText("Running", {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("This page updates by itself.");
+    expect(screen.getByText(/This page updates by itself\./)).toHaveAttribute("role", "status");
     expect(fact("Steps")).toBe("3 of at most 30");
     expect(fact("Duration")).toMatch(/^\d+ s$/);
 
@@ -86,7 +86,7 @@ describe("the run page", () => {
   ] as const)("explains a %s run", async (status, label, text) => {
     openRun({ status });
     expect(await screen.findByText(label)).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(text);
+    expect(screen.getByText(new RegExp(text.replace(".", "\\.")))).toHaveAttribute("role", "status");
   });
 
   it("says when the run does not exist", async () => {

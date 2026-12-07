@@ -59,7 +59,7 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-8 | Start a run in the background | Story | Must | 5 | S4 | In progress (API, worker and dashboard done; E2E test to do) | FR-8, FR-10, NFR-2 |
 | US-9 | Cancel a run | Story | Must | 3 | S4 | In progress (API, worker and dashboard done; E2E test to do) | FR-9, FR-10 |
 | T-6 | Structured JSON logging with run_id; orphaned-run recovery | Task | Should | 3 | S4 | Done | NFR-6, NFR-14 |
-| US-23 | Watch a run live | Story | Must | 8 | S5 | In progress (API done) | FR-27, NFR-2 |
+| US-23 | Watch a run live | Story | Must | 8 | S5 | API and dashboard done; E2E test to do | FR-27, NFR-2 |
 | US-24 | Browse results | Story | Must | 5 | S5 | In progress (API done) | FR-28 |
 | US-25 | Triage bugs | Story | Should | 2 | S5 | In progress (API done) | FR-29 |
 | US-26 | Compare runs over time | Story | Should | 5 | S5 | In progress (API and dashboard run history done) | FR-30 |

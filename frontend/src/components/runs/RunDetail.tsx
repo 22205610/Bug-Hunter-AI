@@ -18,6 +18,7 @@ import {
   type Run,
 } from "@/lib/runs";
 
+import { LiveRun } from "./LiveRun";
 import { RunStatusBadge } from "./RunStatusBadge";
 
 /** Re-renders every second while the run is going, so its duration counts up. */
@@ -110,7 +111,7 @@ export function RunDetail() {
 
   const r = run.data;
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex max-w-5xl flex-col gap-6">
       <Link href={`/projects/${r.project_id}`} className="text-sm text-blue-700 underline">
         ← {project.data?.name ?? "Project"}
       </Link>
@@ -130,6 +131,7 @@ export function RunDetail() {
         )}
       </header>
       {active && <CancelButton run={r} />}
+      <LiveRun key={r.id} runId={r.id} />
       <section aria-labelledby="facts-heading" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-5">
         <h2 id="facts-heading" className="text-lg font-semibold">Summary</h2>
         <Facts run={r} now={now} />
