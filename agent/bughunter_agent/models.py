@@ -237,6 +237,8 @@ class StepRecord(BaseModel):
     field_labels: list[str] | None = None  # a fill action's fields, in order
     outcome: StepOutcome
     error: str | None = None
+    # What the agent should know about a successful step, e.g. that a submission was refused.
+    note: str | None = None
     duration_ms: int
     llm_calls: int = 0
     invalid_llm_outputs: int = 0

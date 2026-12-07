@@ -172,7 +172,9 @@ Reply with exactly one JSON object matching this schema, and nothing else: {acti
 **Step prompt:** current observation JSON, the screenshot (image part), the last 8 steps as a
 compact list, bugs already found (titles only, to avoid re-reporting), and the steps and time left.
 Since prompt v2 (ADR 0020) it also lists up to 15 pages linked anywhere on the site but not visited
-yet, and up to 8 forms seen but never submitted, so the model spreads its steps over the site.
+yet, and up to 8 forms not yet sent with an edge case, so the model spreads its steps over the
+site. Since v3, a step whose submission was refused carries a note in the history ("not sent" when
+the browser stopped it, "refused" when the page did).
 In a run with a saved login it also reminds the model to sign in, until it has typed
 `{{password}}` (ADR 0017).
 

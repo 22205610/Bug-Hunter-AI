@@ -37,6 +37,12 @@ which are generic to any site.
   sent. A form that appears on many pages (one template) is listed once. In a 5-run check the
   model sent each form once with valid values and moved on; a "submitted" list alone hid
   those forms.
+- **Refused steps and empty pages (prompt v3):** when the browser or the page refuses a
+  submitted value, the step's history line says so ("not sent: 'Quantity': …"). A form the
+  browser stopped is not counted as sent. The system prompt asks for a valid value first even
+  in one-field forms and says that an empty page (cart, orders, results) has to be filled
+  before it can be tested. The final evaluation showed why: every run tried `-1` in the
+  product quantity, the browser refused it, and the cart (CON-3, VAL-2) stayed empty.
 - **Input classes:** the words that mark a numeric field ("age", "count", …) must be whole
   words. "Message" had matched "age", so every message was classed as a non-numeric edge
   case.

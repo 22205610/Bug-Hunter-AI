@@ -24,6 +24,7 @@ from bughunter_agent.browser.session import BrowserConfig, BrowserSession, Evide
 from bughunter_agent.bugs import BugTracker
 from bughunter_agent.credentials import PASSWORD, PLACEHOLDERS, Credentials
 from bughunter_agent.detectors import Detector, DetectorConfig, RunContext, StepContext
+from bughunter_agent.detectors.validation import rejection
 from bughunter_agent.guardrails import DEFAULT_DENY_LIST, Guard
 from bughunter_agent.inputs import VALID, TypedInput, classify
 from bughunter_agent.judge import Judge
@@ -314,7 +315,12 @@ class AgentLoop:
             self.password_typed = True
         self._track_links(after.observation, evidence)
         self._track_forms(after.observation)
+        sent_before = set(self.forms_submitted), set(self.forms_edge_tested)
         submitted = self._track_inputs(action, observation, result.outcome)
+        note, browser_refused = refusal(submitted, after)
+        if browser_refused:
+            # The browser stopped it: nothing reached the site, so the form is not tested yet.
+            self.forms_submitted, self.forms_edge_tested = sent_before
         ctx = StepContext(
             step=index,
             base_url=self.config.base_url,
@@ -349,6 +355,7 @@ class AgentLoop:
             field_labels=field_labels,
             outcome=result.outcome,
             error=result.error,
+            note=note,
             duration_ms=int((time.monotonic() - step_start) * 1000),
             llm_calls=decision.llm_calls,
             invalid_llm_outputs=decision.invalid_outputs,
@@ -526,6 +533,20 @@ class AgentLoop:
             text = await session.page.evaluate("document.body ? document.body.innerText : ''")
             return str(text)[:3000]
         return ""
+
+
+def refusal(submitted: list[TypedInput], after: Snapshot) -> tuple[str | None, bool]:
+    """A note for the planner when a submission was refused, and whether the browser (not the
+    site) refused it. Without it the model takes the step for a success and repeats it."""
+    # The edge-case fields first: a message such as "passwords do not match" names both fields.
+    for inp in sorted(submitted, key=lambda i: not i.is_edge_case):
+        reason = rejection(inp, after)
+        if reason is None:
+            continue
+        blocked = reason.startswith("the browser")
+        verb = "not sent" if blocked else "refused"
+        return f"{verb}: '{short(inp.label, 30)}': {reason}", blocked
+    return None, False
 
 
 def page_of(url: str) -> str:

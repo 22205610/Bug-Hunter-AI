@@ -23,7 +23,7 @@ from bughunter_agent.models import (
     TypeAction,
 )
 
-PROMPT_VERSION = "2"  # v2: the fill action, unvisited pages and unsubmitted forms (ADR 0020)
+PROMPT_VERSION = "3"  # v3: valid first also for one-field forms, refused steps, empty pages
 
 
 @cache
@@ -136,6 +136,7 @@ def describe_action(
 
 def history_line(step: StepRecord) -> str:
     result = step.outcome.value + (f" ({short(step.error, 80)})" if step.error else "")
+    result += f" ({short(step.note, 120)})" if step.note else ""
     action = describe_action(step.action, step.target_label, step.field_labels)
     return f"{step.index}. {action} -> {result}, now {path_of(step.url_after)}"
 

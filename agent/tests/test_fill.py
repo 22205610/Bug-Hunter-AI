@@ -397,7 +397,7 @@ async def test_the_clean_contact_form_gives_no_bugs(clean_shop: str) -> None:
 async def test_the_planner_is_told_about_unvisited_pages_and_untested_forms(shop: str) -> None:
     message = ("Message (up to 500 characters)", "Where is my order?")
     valid = [("Name", "Ada"), ("Email", "ada@example.com"), message]
-    edge = [("Name", "Ada"), ("Email", "not-an-email"), message]
+    edge = [("Name", "O'Brien"), ("Email", "ada@example.com"), message]  # the browser lets it by
     llm = tour(
         ("go", "/about"),
         ("go", "/contact"),
@@ -418,3 +418,93 @@ async def test_the_planner_is_told_about_unvisited_pages_and_untested_forms(shop
     assert "/contact:" in forms(prompts[4])
     assert "(sent only with valid values)" in forms(prompts[4])
     assert "/contact" not in forms(prompts[-1])  # tested with an edge case: done
+
+
+# --------------------------------------------------------------------------- refused steps
+
+
+def test_history_shows_why_a_step_did_not_send_anything() -> None:
+    from bughunter_agent.models import StepRecord
+    from bughunter_agent.prompts import history_line
+
+    record = StepRecord(
+        index=3,
+        url_before=BASE + "/products/1",
+        url_after=BASE + "/products/1",
+        action=fill((NAME, "-1")),
+        field_labels=["Quantity"],
+        outcome=StepOutcome.SUCCESS,
+        note="not sent: 'Quantity': the browser blocked the submission: too small",
+        duration_ms=5,
+    )
+    assert history_line(record) == (
+        "3. fill Quantity=\"-1\" and submit -> success (not sent: 'Quantity': the browser "
+        "blocked the submission: too small), now /products/1"
+    )
+
+
+async def test_a_refused_quantity_is_reported_and_the_cart_flow_is_reachable(shop: str) -> None:
+    """CON-3 and VAL-2 need an item in the cart. A quantity the browser refuses sends nothing:
+    the step says so and the form stays untested; a valid one opens the cart and its forms."""
+    quantity = "Quantity of Linen tea towel set"
+    negative = judged(
+        item("Cart accepts a negative quantity", severity="high", confidence=0.9)
+        | {"description": f"'{quantity}' -3 gave a negative total."}
+    )
+
+    def judge(request: LLMRequest) -> str:
+        return negative if request.purpose == "logic" else NO_FINDINGS
+
+    llm = tour(
+        ("go", "/products/1"),
+        ("fill", [("Quantity", "-1")], True),
+        ("fill", [("Quantity", "1")], True),
+        ("type", "Coupon code", "SAVE10", False),
+        ("click", "Apply"),
+        ("fill", [(quantity, "-3")], True),
+    )
+    result = await agent(shop, llm, judge_llm=ScriptedProvider(then=judge), logic_judge=True).run()
+
+    refused, added = result.steps[2], result.steps[3]
+    assert refused.note is not None
+    assert refused.note.startswith("not sent: 'Quantity': the browser blocked the submission")
+    assert added.note is None
+    assert added.url_after.endswith("/cart")
+    prompts = [r.messages[-1].text for r in llm.requests if r.purpose == "plan"]
+
+    def forms(prompt: str) -> str:
+        return prompt.split("Forms not yet tested with an edge case:")[1].splitlines()[0]
+
+    assert "(not sent: 'Quantity'" in prompts[2]
+    assert "/products/1: Quantity (never sent)" in forms(prompts[2])  # nothing reached the site
+    assert "/products/1: Quantity (sent only with valid values)" in forms(prompts[3])
+    assert "/cart: " in forms(prompts[3])  # the cart's forms appear once it has an item
+
+    coupon = [
+        b for b in result.bugs if b.url.endswith("/cart") and b.category is BugCategory.CONSOLE
+    ]
+    assert coupon, titles(result)  # CON-3
+    assert "Cart accepts a negative quantity" in titles(result)  # VAL-2
+
+
+async def test_a_value_the_page_refuses_is_noted_too(clean_shop: str) -> None:
+    result = await agent(
+        clean_shop,
+        tour(
+            ("go", "/signup"),
+            (
+                "fill",
+                [
+                    ("Name", "Ada"),
+                    ("Email", "ada@example.com"),
+                    ("Password (at least 8 characters)", "correct-horse-1"),
+                    ("Confirm password", "different-pass-2"),
+                ],
+                True,
+            ),
+        ),
+    ).run()
+    note = result.steps[2].note
+    assert note is not None
+    assert note.startswith("refused: 'Confirm password': the page shows:")
+    assert result.bugs == []
