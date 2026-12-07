@@ -17,7 +17,10 @@ visual/layout problems (vision LLM), and input-validation and logic issues.
 
 ## Quick start
 
-Requirements: Docker with Docker Compose v2 ([OrbStack](https://orbstack.dev) or Docker Desktop on macOS).
+Requirements: Docker with Docker Compose v2: [OrbStack](https://orbstack.dev) or Docker
+Desktop on macOS, Docker Engine on Linux, Docker Desktop with WSL2 on Windows
+([below](#windows-with-wsl2)). The stack needs about 0.6 GB of RAM while a run is in progress
+([NFR-3 measurement](docs/evaluation/nfr-3-memory.md)); a local Ollama model needs more.
 
 ```bash
 git clone <repo-url> bug-hunter && cd bug-hunter
@@ -31,6 +34,28 @@ docker compose up --build
 | API      | http://localhost:8000/api/health     |
 | API docs | http://localhost:8000/docs           |
 | Demo shop (buggy test target) | http://localhost:8080 ([planted bugs](demo-site/README.md)) |
+
+### Windows with WSL2
+
+Bug Hunter runs on Windows inside WSL2 (Windows Subsystem for Linux). CI tests it on Linux
+only; these steps are the documented path, not a tested one.
+
+1. Install WSL2 with Ubuntu: in an administrator PowerShell, `wsl --install -d Ubuntu`, then
+   restart and create the Linux user it asks for.
+2. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/),
+   and in *Settings → Resources → WSL integration* turn it on for Ubuntu. (Docker Engine
+   installed inside Ubuntu also works.)
+3. Open the Ubuntu terminal and clone **inside the Linux file system** (for example
+   `~/bug-hunter`), not under `/mnt/c`. Files on the Windows drive are much slower in
+   containers, and Windows Git may turn line endings into CRLF.
+4. Run the Quick start commands above in that terminal. The dashboard, API and demo shop open
+   in a Windows browser at the same `localhost` addresses.
+
+Ollama: install the Windows version from ollama.com. Containers reach it at
+`host.docker.internal:11434`, as on macOS (Docker Desktop provides that name; with Docker
+Engine inside Ubuntu the compose file maps it to the host). For local development without
+Docker, run the commands of [Local development](#local-development-without-docker) in the
+Ubuntu terminal.
 
 ## Optional: local LLM with Ollama
 

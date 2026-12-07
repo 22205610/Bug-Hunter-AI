@@ -85,13 +85,13 @@ retried away: for example the demo shop's no-hints test no longer reuses idle co
 
 ## 6. Requirements traceability (NFR-1 to NFR-20)
 
-Status: ✅ met and tested · 🟡 partly met · ❌ not met · ⏳ not measured yet.
+Status: ✅ met and tested · 🟡 partly met · ❌ not met · ⏳ not measured yet. Today: 18 ✅, 1 🟡 (NFR-19), 1 ⏳ (NFR-15).
 
 | NFR | Target (short) | How it is tested | Where | Status |
 |---|---|---|---|---|
 | 1 | 90% of 30-step runs ≤ 5 min | Measured in the agent evaluation (runs within 5 minutes) | `docs/evaluation/results.md` | ✅ 100% |
 | 2 | API p95 < 300 ms during a run; events ≤ 2 s | `measure_latency.py` against the compose stack, every push | Compose job; `docs/evaluation/nfr-2-latency.md` | ✅ 10.5 ms / 14 ms |
-| 3 | Stack + one run ≤ 4 GB RAM | `docker stats` during a run (procedure below) | — | ⏳ |
+| 3 | Stack + one run ≤ 4 GB RAM | `docker stats` during a 30-step run | `docs/evaluation/nfr-3-memory.md` | ✅ 549 MiB peak |
 | 4 | One worker runs ≥ 2 runs at once | Two concurrent runs keep their data apart | `worker/tests/test_runner.py` | ✅ |
 | 5 | Faults end in a final state, steps kept | Fault injection: invalid LLM JSON, LLM outage, navigation timeout, broken page, detector errors, browser that will not start, database outage | `agent/tests/test_loop.py`, `worker/tests/test_faults.py`, `backend/tests/test_faults.py` | ✅ |
 | 6 | Orphaned runs failed within 60 s | Recovery at start-up and by the cron job; a database outage mid-run | `worker/tests/test_recovery.py`, `test_main.py`, `test_faults.py` | ✅ (45 s) |
@@ -105,18 +105,13 @@ Status: ✅ met and tested · 🟡 partly met · ❌ not met · ⏳ not measured
 | 14 | JSON logs with `run_id` | Worker log lines parsed and checked for JSON and the run id | `worker/tests/test_logs.py`, `test_runner.py` | ✅ |
 | 15 | 3 of 3 new users start a run in ≤ 3 min | Manual protocol with three people | `docs/testing/dashboard-e2e.md` | ⏳ |
 | 16 | axe-core no serious violations; keyboard; labels | axe-core on 16 page states (gate fails on serious or critical); keyboard-only journey; focus visible | `frontend/e2e/a11y.spec.ts`, `keyboard.spec.ts` | ✅ (0 findings) |
-| 17 | One command on macOS and Linux; WSL2 documented | `docker compose up` in CI (Linux) and on the development Mac | Compose job | 🟡 WSL2 not documented yet |
+| 17 | One command on macOS and Linux; WSL2 documented | `docker compose up` in CI (Linux) and on the development Mac; WSL2 steps in the README (documented, not tested on Windows) | Compose job; `README.md` | ✅ |
 | 18 | Same configuration with Gemini and Ollama | Provider chain and both clients tested with mock servers; real runs with both (evaluations use Gemini, local E2E uses Ollama) | `agent/tests/test_providers.py`, `test_llm.py` | ✅ |
 | 19 | Recall ≥ 70%, precision ≥ 70% | `bughunter evaluate`: 10 AI runs, 10 random, 2 clean-shop runs | `docs/evaluation/results.md` | 🟡 precision 100%; recall 63% (5 completed runs), to be repeated |
 | 20 | Privacy notice, local mode, screenshot deletion | Notice and deletion in component and E2E tests; Ollama runs | `frontend` tests, `frontend/e2e/runs.spec.ts` | ✅ |
 
 The functional requirements (FR-1 to FR-39) and user stories are traced to their tests in
 the backlog and checked by `scripts/check_docs.py` in CI.
-
-**NFR-3 procedure (to do):** start the stack (`make up`) and a 30-step run on the demo shop
-with Ollama; every 5 s record `docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'`
-for all containers except Ollama; the requirement is met if the largest total stays at or
-below 4 GB. Record the result in `docs/evaluation/`.
 
 ## 7. Agent quality evaluation
 
@@ -140,7 +135,5 @@ and every result so far are in [`docs/evaluation/results.md`](../evaluation/resu
 
 ## 9. Open items
 
-1. NFR-3: measure memory use (§6 procedure).
-2. NFR-15: the three-person usability test (protocol in `dashboard-e2e.md`).
-3. NFR-17: document installation on Windows with WSL2 in the README.
-4. NFR-19: repeat the full evaluation with a working quota; test on an external practice site.
+1. NFR-15: the three-person usability test (protocol in `dashboard-e2e.md`).
+2. NFR-19: repeat the full evaluation with a working quota; test on an external practice site.
