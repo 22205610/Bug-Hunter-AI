@@ -1,6 +1,7 @@
 # 0018: The dashboard calls the API from the browser, with typed requests and a query cache
 
-**Status:** Accepted, 2026-12-07
+**Status:** Accepted, 2026-12-07; the rendering is refined by ADR 0019 (pages render per
+request for the CSP nonce)
 
 ## Context
 The dashboard (Next.js 16, Phase 6) shows projects, runs, live events and results, all owned by
@@ -24,8 +25,8 @@ Options for the client code: hand-written `fetch` wrappers and types, or types g
 the OpenAPI contract. Options for state: component state with `useEffect`, or a query cache.
 
 ## Decision
-- **The browser calls the API directly.** Next.js serves a prerendered shell (every route is
-  static); data is fetched on the client. The Next server never sees a session token.
+- **The browser calls the API directly.** Next.js serves a small page shell; data is fetched on
+  the client. (The shell is rendered per request since ADR 0019.) The Next server never sees a session token.
 - **Types are generated from the contract.** `npm run api:types` turns `openapi.yaml` into
   `src/lib/api/schema.d.ts` (openapi-typescript); a test fails when the file is stale. Requests
   go through `openapi-fetch`, so a wrong path, parameter or body is a compile error. The spec's
@@ -53,7 +54,7 @@ the OpenAPI contract. Options for state: component state with `useEffect`, or a 
 - A contract change that breaks the dashboard fails its type check, and a forgotten
   regeneration fails its tests.
 - The first paint of a signed-in page is a loading state until `/api/auth/me` answers. The pages
-  hold no user data, so they can be prerendered and cached.
+  hold no user data.
 - **Deployment constraint:** the dashboard must be able to read the `csrf_token` cookie, which
   the API sets for its own host. That works when both are served from the same host (ports may
   differ, as in local development: `localhost:3000` and `localhost:8000`), or behind one reverse

@@ -1,4 +1,4 @@
-.PHONY: help install lint typecheck test docs security check up down logs
+.PHONY: help install lint typecheck test docs security audit-images check up down logs
 
 PY_PACKAGES := db backend agent worker demo-site
 VENV := .venv
@@ -46,13 +46,24 @@ docs:  ## Docs + design checks, script tests, render all diagrams
 # bandit fails on medium or high severity; low findings are reviewed in docs/security.md.
 SCANNED := db/bughunter_db backend/bughunter_api agent/bughunter_agent worker/bughunter_worker demo-site/bughunter_demo scripts
 
-security:  ## bandit + npm audit (NFR-10)
+security:  ## bandit, pip-audit and npm audit (NFR-10)
 	$(BIN)/bandit -q -r $(SCANNED) -x scripts/node_modules,scripts/tests --severity-level medium
+	$(BIN)/pip-audit --skip-editable --progress-spinner off
 	cd frontend && npm audit --audit-level=high
 	cd scripts && npm audit --audit-level=high
 
 check: lint typecheck test docs security  ## Everything CI runs (except Docker)
 	$(BIN)/python scripts/check_compose.py
+
+# What ships: the exact packages inside the running images (start them with `make up` first).
+IMAGES := backend worker demo-site
+
+audit-images:  ## pip-audit the packages inside the running Python images
+	for s in $(IMAGES); do \
+	  echo "== $$s"; \
+	  docker compose exec -T $$s python -m pip freeze --exclude-editable \
+	    | $(BIN)/pip-audit -r /dev/stdin --no-deps --disable-pip --progress-spinner off || exit 1; \
+	done
 
 up:  ## Start the full stack
 	docker compose up --build

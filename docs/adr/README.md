@@ -22,4 +22,5 @@ Add a new numbered file for each decision; supersede old ones rather than editin
 | [0015](0015-server-side-sessions-in-redis.md) | Server-side sessions in Redis, with refresh-token rotation | Accepted |
 | [0016](0016-pdf-reports-with-weasyprint.md) | PDF reports rendered in the API with WeasyPrint, from the HTML report | Accepted |
 | [0017](0017-login-with-placeholders.md) | The agent logs in with placeholders; the password never reaches the LLM | Accepted |
-| [0018](0018-dashboard-calls-the-api-from-the-browser.md) | The dashboard calls the API from the browser, with generated types and a query cache | Accepted |
+| [0018](0018-dashboard-calls-the-api-from-the-browser.md) | The dashboard calls the API from the browser, with generated types and a query cache | Accepted (rendering refined by 0019) |
+| [0019](0019-strict-csp-with-per-request-nonces.md) | A strict Content-Security-Policy with a nonce per page; pages render per request | Accepted |

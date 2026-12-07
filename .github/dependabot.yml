@@ -2,7 +2,7 @@
 version: 2
 updates:
   - package-ecosystem: pip
-    directories: ["/backend", "/agent", "/worker"]
+    directories: ["/db", "/backend", "/agent", "/worker", "/demo-site"]
     schedule: { interval: weekly }
     groups:
       python-deps: { patterns: ["*"] }
@@ -23,6 +23,8 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
+  # Actions are pinned to commit SHAs (a moved tag cannot change what runs); Dependabot
+  # updates the SHA and its version comment together.
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

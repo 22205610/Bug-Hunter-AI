@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import "./globals.css";
 
 import { Providers } from "./providers";
@@ -8,7 +9,11 @@ export const metadata: Metadata = {
   description: "AI exploratory testing agent for web applications",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/** Rendered per request: each page's scripts need that response's CSP nonce (src/proxy.ts). */
+export const instant = false;
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
   return (
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-white font-sans text-zinc-900">
