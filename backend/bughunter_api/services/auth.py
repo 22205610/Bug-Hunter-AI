@@ -1,6 +1,7 @@
 """Accounts and sessions: register, log in, refresh, log out (FR-1, FR-2, NFR-8, NFR-9)."""
 
 import asyncio
+import contextlib
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -85,8 +86,19 @@ class AuthService:
     async def register(self, email: str, password: str) -> Session:
         """Create the account and log it in. Raises EmailTakenError."""
         password_hash = await asyncio.to_thread(self.passwords.hash, password)
-        user = await self.users.add(email, password_hash)
-        return await self._start(user)
+        # The session first, the account last: if Redis is down nothing is stored, so trying
+        # again later works (instead of "e-mail taken" for an account that never logged in).
+        user_id = uuid.uuid4()
+        session_id, jti = await self.sessions.create(user_id)
+        try:
+            user = await self.users.add(email, password_hash, user_id=user_id)
+        except BaseException:
+            # Best effort: a leftover session names a user that does not exist, so it could
+            # not authenticate anyway; it expires with its TTL.
+            with contextlib.suppress(Exception):
+                await self.sessions.revoke(session_id)
+            raise
+        return self._session(user, session_id, jti)
 
     async def login(self, email: str, password: str, client_ip: str) -> Session:
         """Raises RateLimitedError or InvalidCredentialsError."""

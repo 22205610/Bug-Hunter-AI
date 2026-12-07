@@ -70,7 +70,7 @@ jobs:
       - name: OpenAPI, JSON Schemas and data model
         run: python scripts/check_design.py
       - name: Type-check scripts
-        run: mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py scripts/smoke_run.py
+        run: mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py scripts/smoke_run.py scripts/fake_ollama.py scripts/measure_latency.py
       - name: Script tests
         working-directory: scripts
         run: pytest -q
@@ -184,6 +184,12 @@ jobs:
         run: pip install pyyaml && python scripts/check_compose.py
       - name: Build images
         run: docker compose build
+      # CI has no LLM: a stand-in answers Ollama's /api/chat with valid actions (the worker
+      # reaches it at host.docker.internal:11434), so runs keep going and can be measured.
+      - name: Start a stand-in LLM (scripts/fake_ollama.py)
+        run: |
+          nohup python scripts/fake_ollama.py --host 0.0.0.0 --port 11434 --delay 1.0 > fake-ollama.log 2>&1 &
+          timeout 10 bash -c 'until (echo > /dev/tcp/127.0.0.1/11434) 2>/dev/null; do sleep 0.2; done'
       - name: Start stack and wait until healthy
         run: docker compose up -d --wait --wait-timeout 180
       - name: Probe services
@@ -206,6 +212,8 @@ jobs:
         run: docker compose exec -T worker python -c "import asyncio; from bughunter_worker.tasks import browser_check; print(asyncio.run(browser_check({})))"
       - name: A test run goes through API, queue, worker, Chromium and the demo shop
         run: python scripts/smoke_run.py
+      - name: "NFR-2: API p95 and live-event delay while a run is in progress"
+        run: python scripts/measure_latency.py --seconds 20
       - name: Show logs on failure
         if: failure()
         run: docker compose logs

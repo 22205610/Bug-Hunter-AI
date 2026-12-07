@@ -39,7 +39,7 @@ test:  ## All test suites with coverage gates
 docs:  ## Docs + design checks, script tests, render all diagrams
 	$(BIN)/python scripts/check_docs.py
 	$(BIN)/python scripts/check_design.py
-	$(BIN)/mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py scripts/smoke_run.py
+	$(BIN)/mypy --config-file scripts/mypy.ini scripts/check_docs.py scripts/check_compose.py scripts/check_design.py scripts/smoke_run.py scripts/fake_ollama.py scripts/measure_latency.py
 	cd scripts && ../$(BIN)/pytest -q --no-cov
 	cd scripts && npm run -s diagrams && npm test
 

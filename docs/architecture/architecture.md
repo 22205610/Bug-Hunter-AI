@@ -313,13 +313,13 @@ Compose service, so demos and evaluation need no internet access when Ollama is 
 | Concern | Approach |
 |---|---|
 | Configuration | Environment variables via pydantic-settings; `.env.example` documents all of them; no secrets in code (gitleaks in CI) |
-| Errors | API: RFC 9457 problem+json, never stack traces. Agent: each step in try/except; failures are recorded as a step outcome, never raised out of the loop (NFR-5) |
+| Errors | API: RFC 9457 problem+json, never stack traces; a database or Redis outage is a 503 with Retry-After on every operation. Agent: each step in try/except; failures are recorded as a step outcome, never raised out of the loop (NFR-5) |
 | Logging | Worker: one JSON object per line, with `run_id` on every line written while a run executes, the agent's and libraries' own lines included (NFR-14) |
-| Security | Argon2 password hashes, JWT in httpOnly cookies, CSRF double-submit, CORS allow-list, login rate limit, Fernet-encrypted target credentials, 404 for foreign resources (ADR 0003) |
+| Security | Argon2 password hashes, JWT in httpOnly cookies, CSRF double-submit, CORS allow-list, login rate limit, Fernet-encrypted target credentials, 404 for foreign resources (ADR 0003); security headers on every response; bandit and npm audit in CI ([security review](../security/review.md)) |
 | Time limits | Run: `max_duration_s`; step actions: 10 s; navigation: 15 s; LLM call: 30 s; all configurable |
 | Concurrency | One browser context per run; `max_jobs` per worker; runs never share state |
 | Data retention | Deleting a project or a run's screenshots removes the DB rows and files (NFR-20) |
-| Testing | Unit tests per component; agent integration tests against the demo site with a mock LLM; API integration tests with a test database; E2E tests of the dashboard with Playwright |
+| Testing | Unit tests per component; agent integration tests against the demo site with a mock LLM; API integration tests with a test database, every response validated against `openapi.yaml`; fault injection in the API (database or Redis down) and through the worker job (LLM, target site, Redis, database); NFR-2 measured in CI ([results](../evaluation/nfr-2-latency.md)); E2E tests of the dashboard with Playwright |
 
 ## 8. Requirements → design traceability
 

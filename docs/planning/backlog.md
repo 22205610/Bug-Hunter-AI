@@ -65,7 +65,7 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | US-26 | Compare runs over time | Story | Should | 5 | S5 | In progress (API done) | FR-30 |
 | US-27 | Export a report | Story | Should | 5 | S5 | In progress (API done) | FR-31 |
 | T-5 | Accessibility pass (axe-core) and a 3-person usability test | Task | Should | 3 | S5 | To do | NFR-15, NFR-16 |
-| T-3 | Phase 7: test plan, E2E tests, bandit / npm audit, OWASP checklist | Task | Must | 8 | S6 | To do | NFR-8, NFR-9, NFR-10, NFR-13 |
+| T-3 | Phase 7: test plan, E2E tests, bandit / npm audit, OWASP checklist | Task | Must | 8 | S6 | In progress (scans and OWASP checklist done) | NFR-8, NFR-9, NFR-10, NFR-13 |
 | US-29 | Measure the agent's quality | Story | Must | 8 | S6 | Done | FR-33, NFR-1, NFR-7, NFR-19 |
 | T-4 | Phase 10: README, user and developer guides, API docs | Task | Must | 5 | S6 | To do | NFR-17 |
 | US-31 | Present with confidence (demo script, backup video, Q&A brief) | Story | Must | 3 | S6 | To do | NFR-15 |

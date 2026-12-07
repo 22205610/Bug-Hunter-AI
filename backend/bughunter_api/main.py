@@ -17,6 +17,7 @@ from bughunter_api import __version__, errors
 from bughunter_api.api import auth, health, live, projects, results, runs
 from bughunter_api.config import Settings, get_settings
 from bughunter_api.csrf import csrf_middleware
+from bughunter_api.headers import SecurityHeaders
 from bughunter_api.queue import ArqQueue, RunQueue
 from bughunter_api.screenshots import ScreenshotStore
 from bughunter_api.security import Passwords
@@ -71,6 +72,7 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SecurityHeaders)  # outermost: every response, errors included
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(projects.router, prefix="/api")

@@ -13,6 +13,8 @@
 | Architecture | [JSON Schemas for actions, findings, observations, run events](architecture/schemas/) | 2 |
 | Demo site | [Demo shop and planted bugs](../demo-site/README.md) · [ground truth](../demo-site/planted_bugs.json) | 3 |
 | Evaluation | [Evaluation results: AI vs random baseline](evaluation/results.md) · [raw data](evaluation/2026-12-06-gemini/) | 4 |
+| Evaluation | [NFR-2: API latency and live events during a run](evaluation/nfr-2-latency.md) | 5 |
+| Security | [Security review: scans, OWASP Top 10:2025 checklist, open items](security/review.md) | 5 |
 | Decisions | [Architecture decision records](adr/README.md) | ongoing |
 
 **Traceability:** SRS requirement (FR or NFR) → user story → backlog item → sprint. The chain is

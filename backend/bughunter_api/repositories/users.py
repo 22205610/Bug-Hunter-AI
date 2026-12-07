@@ -25,10 +25,14 @@ class UserRepository:
         # citext column: the comparison ignores case.
         return await self.session.scalar(select(User).where(User.email == email))
 
-    async def add(self, email: str, password_hash: str) -> User:
+    async def add(
+        self, email: str, password_hash: str, *, user_id: uuid.UUID | None = None
+    ) -> User:
         """Insert and commit. The unique index decides duplicates, so concurrent sign-ups
         with the same e-mail cannot both succeed."""
         user = User(email=email, password_hash=password_hash)
+        if user_id is not None:
+            user.id = user_id
         self.session.add(user)
         try:
             await self.session.commit()

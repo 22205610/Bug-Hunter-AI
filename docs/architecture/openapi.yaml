@@ -74,6 +74,7 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/auth/login:
     post:
@@ -98,6 +99,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/auth/refresh:
     post:
@@ -123,6 +125,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/auth/logout:
     post:
@@ -136,6 +139,7 @@ paths:
         "204": { description: Logged out }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/auth/me:
     get:
@@ -150,6 +154,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/projects:
     get:
@@ -168,6 +173,7 @@ paths:
               schema: { $ref: "#/components/schemas/ProjectPage" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
     post:
       tags: [projects]
       operationId: createProject
@@ -188,6 +194,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/projects/{projectId}:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
@@ -205,6 +212,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
     patch:
       tags: [projects]
       operationId: updateProject
@@ -228,6 +236,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
     delete:
       tags: [projects]
       operationId: deleteProject
@@ -239,6 +248,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/projects/{projectId}/consent:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
@@ -262,6 +272,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/projects/{projectId}/credentials:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
@@ -284,6 +295,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
     delete:
       tags: [projects]
       operationId: deleteCredentials
@@ -295,6 +307,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/projects/{projectId}/runs:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
@@ -314,6 +327,7 @@ paths:
               schema: { $ref: "#/components/schemas/RunPage" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
     post:
       tags: [runs]
       operationId: startRun
@@ -341,9 +355,11 @@ paths:
               schema: { $ref: "#/components/schemas/Problem" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "503":
-          description: The job queue is unavailable; the run is recorded as failed. Retry later.
+          description: >
+            The job queue is unavailable (the run is recorded as failed), or the database or
+            Redis cannot be reached. Retry later.
           headers:
-            Retry-After: { schema: { type: integer }, description: Seconds to wait }
+            Retry-After: { required: true, schema: { type: integer }, description: Seconds to wait }
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -363,6 +379,7 @@ paths:
               schema: { $ref: "#/components/schemas/Run" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/runs/{runId}/cancel:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -386,6 +403,7 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/runs/{runId}/steps:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -405,6 +423,7 @@ paths:
               schema: { $ref: "#/components/schemas/StepPage" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/runs/{runId}/events:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -427,6 +446,7 @@ paths:
                 items: { $ref: "./schemas/run-event.schema.json" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/runs/{runId}/bugs:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -457,6 +477,7 @@ paths:
               schema: { $ref: "#/components/schemas/BugList" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/runs/{runId}/compare:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -479,6 +500,7 @@ paths:
               schema: { $ref: "#/components/schemas/RunComparison" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/runs/{runId}/report:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -506,6 +528,7 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/runs/{runId}/screenshots:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -525,6 +548,7 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/bugs/{bugId}:
     parameters: [{ $ref: "#/components/parameters/BugId" }]
@@ -541,6 +565,7 @@ paths:
               schema: { $ref: "#/components/schemas/Bug" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
     patch:
       tags: [bugs]
       operationId: triageBug
@@ -561,6 +586,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
   /api/screenshots/{screenshotId}:
     parameters:
@@ -581,6 +607,7 @@ paths:
               schema: { type: string, contentMediaType: image/jpeg }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
 
 components:
   securitySchemes:
@@ -649,6 +676,16 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
     ValidationError:
       description: Request body or parameters are invalid
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ServiceUnavailable:
+      description: The database or Redis cannot be reached; the request may succeed later (NFR-5)
+      headers:
+        Retry-After:
+          required: true
+          description: Seconds to wait before trying again
+          schema: { type: integer }
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

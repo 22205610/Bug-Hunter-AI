@@ -2,10 +2,10 @@
 
 Registers a user, creates a project for the demo shop, confirms consent, starts a short run and
 waits for its final status. It proves the whole pipeline: API -> PostgreSQL -> ARQ queue ->
-worker -> Chromium -> demo shop -> PostgreSQL. CI has no LLM, so the run normally ends
-``failed`` ("no LLM available") after its first step, which opens the start page without the
-LLM; with an LLM configured it ends ``completed``. Both pass: what must hold is that the worker
-picked the run up, recorded at least one step and finished it.
+worker -> Chromium -> demo shop -> PostgreSQL. CI has no LLM; it runs scripts/fake_ollama.py as
+a stand-in, so the run ends ``completed``. Without any LLM it ends ``failed`` ("no LLM
+available") after its first step, which opens the start page without the LLM. Both pass: what
+must hold is that the worker picked the run up, recorded at least one step and finished it.
 
 Standard library only, so it runs on a bare CI runner:  python scripts/smoke_run.py
 """
