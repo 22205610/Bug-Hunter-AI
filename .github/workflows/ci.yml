@@ -209,7 +209,9 @@ jobs:
           # The dashboard sends a CSP with a fresh nonce per page, and its other security headers.
           curl -fsSI http://localhost:3000/login | grep -qi "^content-security-policy: .*'nonce-"
           curl -fsSI http://localhost:3000/login | grep -qi "^x-frame-options: DENY"
-          ! curl -fsSI http://localhost:3000/login | grep -qi "^x-powered-by"
+          if curl -fsSI http://localhost:3000/login | grep -qi "^x-powered-by"; then
+            echo "the dashboard names its framework (X-Powered-By)"; exit 1
+          fi
           curl -fsS http://localhost:8080/healthz
           curl -fsS http://localhost:8080/ | grep -q "Pebble &amp; Pine"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/products/4)" = 500  # NET-2 is on
