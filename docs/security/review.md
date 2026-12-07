@@ -58,9 +58,7 @@ http(s) before opening it (B310).
    deployed images, so a rebuild installs exactly the audited versions.
 2. Operator alerting on authentication anomalies (outside the project's scope; noted for a
    production deployment).
-3. The remaining Phase 7 work in T-3: the written test plan. (The dashboard's end-to-end
-   tests run in CI since Phase 6, see `docs/testing/dashboard-e2e.md`.)
-4. HSTS and TLS for a production deployment (the reverse proxy's job, see A02).
+3. HSTS and TLS for a production deployment (the reverse proxy's job, see A02).
 
 Closed in the second review: the Python dependency audit (pip-audit) and SHA-pinned GitHub
-Actions.
+Actions. Closed since: the written test plan ([`docs/testing/test-plan.md`](../testing/test-plan.md)).
