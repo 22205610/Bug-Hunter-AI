@@ -1,4 +1,7 @@
-import { useId, type InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes } from "react";
+
+import { FieldText } from "./FieldText";
+import { INPUT, useFieldIds } from "./field";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
   label: string;
@@ -9,32 +12,20 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
 
 /** A labelled input whose hint and error are tied to it for screen readers. */
 export function TextField({ label, error, hint, className, ...input }: Props) {
-  const id = useId();
-  const hintId = `${id}-hint`;
-  const errorId = `${id}-error`;
-  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined;
+  const ids = useFieldIds(hint, error);
   return (
     <div className={`flex flex-col gap-1 ${className ?? ""}`}>
-      <label htmlFor={id} className="text-sm font-medium text-zinc-800">
+      <label htmlFor={ids.id} className="text-sm font-medium text-zinc-800">
         {label}
       </label>
       <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className="rounded-md border border-zinc-400 px-3 py-2 text-base text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 aria-invalid:border-red-700"
+        id={ids.id}
+        aria-invalid={ids.invalid}
+        aria-describedby={ids.describedBy}
+        className={INPUT}
         {...input}
       />
-      {hint && (
-        <p id={hintId} className="text-sm text-zinc-600">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <FieldText hint={hint} hintId={ids.hintId} error={error} errorId={ids.errorId} />
     </div>
   );
 }

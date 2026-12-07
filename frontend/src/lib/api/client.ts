@@ -76,7 +76,10 @@ export function toApiError(response: Response, body: unknown): ApiError {
   const problem = (typeof body === "object" && body !== null ? body : {}) as Partial<
     Schemas["Problem"]
   >;
-  const fieldErrors = Object.fromEntries((problem.errors ?? []).map((e) => [e.field, e.message]));
+  // Pydantic prefixes custom messages with "Value error, "; the user needs only the message.
+  const fieldErrors = Object.fromEntries(
+    (problem.errors ?? []).map((e) => [e.field, e.message.replace(/^Value error, /, "")]),
+  );
   const retryAfter = Number(response.headers.get("Retry-After"));
   return new ApiError(response.status, problem.title ?? (response.statusText || "Error"), {
     detail: problem.detail,

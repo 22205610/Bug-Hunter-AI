@@ -22,6 +22,8 @@ npm run api:types  # after changing docs/architecture/openapi.yaml
 | `src/lib/api/provider.tsx` | TanStack Query and the API client for the app |
 | `src/lib/auth.ts` | The session: `useMe`, `useLogin`, `useRegister`, `useLogout` |
 | `src/proxy.ts`, `src/lib/security-headers.ts` | The Content-Security-Policy with a nonce per page, and the other security headers ([ADR 0019](../docs/adr/0019-strict-csp-with-per-request-nonces.md)) |
+| `src/lib/projects.ts` | Projects: queries, changes, consent, the saved site login, and the checks before sending |
+| `src/components/projects/` | The project list, the new-project form and the project page (permission, site login, details, delete) |
 | `src/app/(app)/` | Pages for signed-in users, behind `AuthGuard` and `AppShell` |
 | `src/components/ui/` | Accessible form parts: `TextField`, `Button`, `FormError` |
-| `src/test/` | Test helpers: the mock API (MSW), providers, a `next/navigation` stand-in |
+| `src/test/` | Test helpers: the mock API (MSW), an in-memory projects API, providers, a `next/navigation` stand-in |
