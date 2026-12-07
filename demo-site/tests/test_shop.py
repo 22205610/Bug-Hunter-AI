@@ -265,7 +265,10 @@ FORBIDDEN = re.compile(r"bug|planted|holdout|\b(CON|NET|PERF|VIS|VAL)-\d", re.IG
 
 def test_buggy_shop_gives_no_hints(servers: dict[str, LiveServer], browser: Browser) -> None:
     """The agent must find bugs by testing, not by reading hints in the HTML, scripts or CSS."""
-    with httpx.Client(base_url=servers["buggy"].base_url, timeout=20) as http:
+    # No kept-alive connections: after the long crawl the server may close an idle one just as
+    # it is reused ("Server disconnected without sending a response", seen once in CI).
+    no_reuse = httpx.Limits(max_keepalive_connections=0)
+    with httpx.Client(base_url=servers["buggy"].base_url, timeout=20, limits=no_reuse) as http:
         pages = crawl(Site("buggy", servers["buggy"].base_url, browser, http))
         assets: set[str] = set()
         for html in pages.values():
