@@ -40,3 +40,9 @@ def test_fails_when_a_page_is_missing(servers: dict[str, LiveServer]) -> None:
         smoke.MUST_LOAD.clear()
         smoke.MUST_LOAD.update(original)
     assert errors == ["/static/css/missing.css: status 404, expected 200 containing 'x'"]
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://shop/", "/relative"])
+def test_only_http_urls_are_fetched(url: str) -> None:
+    with pytest.raises(ValueError, match="not an http"):
+        smoke.fetch(url)

@@ -53,7 +53,7 @@ def title_signature(title: str) -> str:
 def fingerprint(finding: Finding) -> str:
     path = normalise_path(finding.location or finding.url)
     key = f"{finding.category.value}|{path}|{finding.signature}"
-    return hashlib.sha1(key.encode()).hexdigest()  # noqa: S324 (an ID, not security)
+    return hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()  # an ID
 
 
 def repro_sentence(action: Action | None, label: str | None) -> str | None:

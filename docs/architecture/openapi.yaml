@@ -96,6 +96,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /api/auth/refresh:
@@ -166,6 +167,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectPage" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [projects]
       operationId: createProject
@@ -184,6 +186,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/projects/{projectId}:
@@ -201,6 +204,7 @@ paths:
               schema: { $ref: "#/components/schemas/Project" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     patch:
       tags: [projects]
       operationId: updateProject
@@ -221,6 +225,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
     delete:
@@ -231,7 +236,9 @@ paths:
       parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
       responses:
         "204": { description: Deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/projects/{projectId}/consent:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
@@ -252,6 +259,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Project" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
@@ -273,6 +281,7 @@ paths:
             schema: { $ref: "#/components/schemas/TargetCredentials" }
       responses:
         "204": { description: Stored. The password is never returned. }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
     delete:
@@ -283,7 +292,9 @@ paths:
       parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
       responses:
         "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/projects/{projectId}/runs:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
@@ -302,6 +313,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RunPage" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [runs]
       operationId: startRun
@@ -320,6 +332,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Run" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: No testing consent recorded for this project
@@ -349,6 +362,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Run" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/runs/{runId}/cancel:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -364,12 +378,14 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Run" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Run already finished
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/runs/{runId}/steps:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -388,6 +404,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/StepPage" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/runs/{runId}/events:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -409,6 +426,7 @@ paths:
                 type: array
                 items: { $ref: "./schemas/run-event.schema.json" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/runs/{runId}/bugs:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -438,6 +456,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BugList" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/runs/{runId}/compare:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -486,6 +505,7 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/runs/{runId}/screenshots:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
@@ -497,12 +517,14 @@ paths:
       parameters: [{ $ref: "#/components/parameters/CsrfToken" }]
       responses:
         "204": { description: Deleted; bugs and steps remain without images }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: The run has not finished yet
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/bugs/{bugId}:
     parameters: [{ $ref: "#/components/parameters/BugId" }]
@@ -518,6 +540,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Bug" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
     patch:
       tags: [bugs]
       operationId: triageBug
@@ -535,7 +558,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Bug" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /api/screenshots/{screenshotId}:
     parameters:
@@ -555,6 +580,7 @@ paths:
             image/jpeg:
               schema: { type: string, contentMediaType: image/jpeg }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
 components:
   securitySchemes:

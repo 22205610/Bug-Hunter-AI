@@ -32,6 +32,9 @@ dev = [
     "ruff>=0.8",
     "pyyaml>=6.0",  # the contract test reads docs/architecture/openapi.yaml
     "types-PyYAML",
+    # Every response the tests produce is validated against openapi.yaml (tests/contract.py).
+    "jsonschema[format-nongpl]>=4.23",
+    "types-jsonschema",
 ]
 
 [build-system]

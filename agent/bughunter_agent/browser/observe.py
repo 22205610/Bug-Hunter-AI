@@ -33,7 +33,7 @@ class LayoutIssue:
 def element_id(role: str, tag: str, label: str, input_type: str, href_path: str, form: str) -> str:
     """``e-`` + 6 hex chars of sha1(role | tag | name | type | href path | form name)."""
     key = "|".join([role, tag, label.lower(), input_type, href_path, form.lower()])
-    return "e-" + hashlib.sha1(key.encode()).hexdigest()[:6]  # noqa: S324 (an ID, not security)
+    return "e-" + hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:6]  # an ID
 
 
 def assign_ids(base_ids: list[str]) -> list[str]:
@@ -58,7 +58,7 @@ class Snapshot:
         ids = ",".join(e.id for e in self.observation.elements)
         messages = "|".join(self.observation.messages or [])  # a new banner is a new state
         key = f"{self.observation.url.split('#')[0]}|{self.observation.title}|{ids}|{messages}"
-        return hashlib.sha1(key.encode()).hexdigest()  # noqa: S324
+        return hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()  # a state ID
 
 
 def build_observation(raw: dict[str, Any], step: int, url: str) -> tuple[Observation, list[str]]:

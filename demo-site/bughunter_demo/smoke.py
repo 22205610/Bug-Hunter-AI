@@ -41,9 +41,12 @@ TOLERANCE_S = 1.5
 
 
 def fetch(url: str) -> tuple[int, str, float]:
+    if not url.startswith(("http://", "https://")):  # never file: or a custom scheme
+        raise ValueError(f"not an http(s) URL: {url}")
     start = time.perf_counter()
     try:
-        with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 (our own URL)
+        # The scheme is checked above (bandit cannot see that).
+        with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310  # nosec B310
             status, body = response.status, response.read().decode()
     except urllib.error.HTTPError as err:
         status, body = err.code, ""

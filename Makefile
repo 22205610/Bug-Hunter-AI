@@ -1,4 +1,4 @@
-.PHONY: help install lint typecheck test docs check up down logs
+.PHONY: help install lint typecheck test docs security check up down logs
 
 PY_PACKAGES := db backend agent worker demo-site
 VENV := .venv
@@ -18,7 +18,7 @@ install:  ## Create venv, install all packages, frontend deps and git hooks
 	python3.12 -m venv $(VENV)
 	$(BIN)/pip install --upgrade pip pre-commit pyyaml types-PyYAML
 	for p in $(PY_PACKAGES); do $(BIN)/pip install -e "./$$p[dev]"; done
-	$(BIN)/pip install -r scripts/requirements.txt
+	$(BIN)/pip install -r scripts/requirements.txt -r scripts/requirements-security.txt
 	cd frontend && npm install
 	cd scripts && PUPPETEER_SKIP_DOWNLOAD=1 npm install
 	$(BIN)/pre-commit install
@@ -43,7 +43,15 @@ docs:  ## Docs + design checks, script tests, render all diagrams
 	cd scripts && ../$(BIN)/pytest -q --no-cov
 	cd scripts && npm run -s diagrams && npm test
 
-check: lint typecheck test docs  ## Everything CI runs (except Docker)
+# bandit fails on medium or high severity; low findings are reviewed in docs/security.md.
+SCANNED := db/bughunter_db backend/bughunter_api agent/bughunter_agent worker/bughunter_worker demo-site/bughunter_demo scripts
+
+security:  ## bandit + npm audit (NFR-10)
+	$(BIN)/bandit -q -r $(SCANNED) -x scripts/node_modules,scripts/tests --severity-level medium
+	cd frontend && npm audit --audit-level=high
+	cd scripts && npm audit --audit-level=high
+
+check: lint typecheck test docs security  ## Everything CI runs (except Docker)
 	$(BIN)/python scripts/check_compose.py
 
 up:  ## Start the full stack

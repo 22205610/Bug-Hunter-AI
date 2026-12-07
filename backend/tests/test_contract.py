@@ -1,19 +1,31 @@
 """The served API stays inside the design-first contract (docs/architecture/openapi.yaml).
 
-Every operation the app serves (taken from its generated OpenAPI schema) must be documented
-in the contract with the same success status. The full schema comparison comes with the last
-Phase 5 increment; this guards each step until then.
+Three layers:
+
+- Here: every operation the app serves is documented with the same success statuses, and every
+  documented operation is served.
+- conftest: every response any backend test receives is validated against the contract
+  (status, content type, JSON body, required headers; tests/contract.py).
+- Here, systematically: for every operation, the documented 401 (no session), 403 (no CSRF
+  header) and 422 (malformed id or body) are produced and checked. With the rest of the suite
+  this produces every documented response; a full run fails if one is never produced.
 """
 
+import re
+import uuid
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from httpx import AsyncClient
 
 from bughunter_api.config import Settings
+from bughunter_api.dependencies import ACCESS_COOKIE, REFRESH_COOKIE
 from bughunter_api.main import create_app
-from tests.conftest import CREDENTIALS_KEY
+from tests.conftest import CONTRACT as CHECKER
+from tests.conftest import CREDENTIALS_KEY, PASSWORD, csrf
+from tests.test_auth_api import creds, register
 
 CONTRACT: dict[str, Any] = yaml.safe_load(
     (Path(__file__).resolve().parents[2] / "docs" / "architecture" / "openapi.yaml").read_text()
@@ -55,3 +67,83 @@ def test_auth_and_health_operations_are_all_served() -> None:
         for method in ops
     }
     assert documented <= served, documented - served
+
+
+def test_every_documented_operation_is_served() -> None:
+    served = {(m, p) for m, p, _ in SERVED}
+    documented = {(op.method, op.template) for op in CHECKER.operations}
+    assert documented == served, documented ^ served
+
+
+# --- the documented error responses, operation by operation -------------------------------
+
+MALFORMED = "not-a-uuid"
+
+
+def documents(status: str) -> list[tuple[str, str]]:
+    return sorted(
+        (op.method, op.template)
+        for op in CHECKER.operations
+        if status in CHECKER.spec["paths"][op.template][op.method]["responses"]
+    )
+
+
+def concrete(template: str, value: str) -> str:
+    return re.sub(r"\{[^}]+\}", value, template)
+
+
+def ids(cases: list[tuple[str, str]]) -> list[str]:
+    return [f"{m.upper()} {p}" for m, p in cases]
+
+
+async def send(client: AsyncClient, method: str, path: str, headers: dict[str, str]) -> int:
+    # A minimal JSON body for operations that take one; the error must come before it matters.
+    body: dict[str, Any] | None = {} if method in {"post", "put", "patch"} else None
+    response = await client.request(method, path, json=body, headers=headers)
+    return response.status_code
+
+
+CASES_401 = [c for c in documents("401") if c != ("post", "/api/auth/login")]
+
+
+@pytest.mark.parametrize(("method", "template"), CASES_401, ids=ids(CASES_401))
+async def test_without_a_session_the_documented_401_is_sent(
+    client: AsyncClient, method: str, template: str
+) -> None:
+    """A browser whose session cookies expired: it still has its CSRF cookie and sends the
+    header, so the request gets past the CSRF check and is refused for the missing session."""
+    await register(client)
+    headers = csrf(client)
+    for name in (ACCESS_COOKIE, REFRESH_COOKIE):
+        client.cookies.delete(name)
+    assert await send(client, method, concrete(template, str(uuid.uuid4())), headers) == 401
+
+
+async def test_a_wrong_password_gets_the_documented_401(client: AsyncClient) -> None:
+    await register(client)
+    response = await client.post("/api/auth/login", json=creds(password="wrong " + PASSWORD))
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "template"), documents("403"), ids=ids(documents("403")))
+async def test_without_the_csrf_header_the_documented_403_is_sent(
+    client: AsyncClient, method: str, template: str
+) -> None:
+    await register(client)
+    path = concrete(template, str(uuid.uuid4()))
+    assert await send(client, method, path, {}) == 403
+
+
+CASES_422 = [c for c in documents("422") if "{" in c[1]]
+
+
+@pytest.mark.parametrize(("method", "template"), CASES_422, ids=ids(CASES_422))
+async def test_a_malformed_id_gets_the_documented_422(
+    client: AsyncClient, method: str, template: str
+) -> None:
+    await register(client)
+    assert await send(client, method, concrete(template, MALFORMED), csrf(client)) == 422
+
+
+async def test_a_login_without_a_body_gets_the_documented_422(client: AsyncClient) -> None:
+    assert (await client.post("/api/auth/login", json={})).status_code == 422

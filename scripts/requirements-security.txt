@@ -1,0 +1,2 @@
+# Security scanning (CI job "Security scans", `make security`; NFR-10).
+bandit[toml]==1.9.4

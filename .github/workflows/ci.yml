@@ -23,6 +23,32 @@ jobs:
           python-version: "3.12"
       - uses: pre-commit/action@v3.0.1
 
+  security:
+    name: Security scans (bandit, npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install bandit
+        run: pip install -r scripts/requirements-security.txt
+      # Medium or high severity fails the build; low findings are reviewed in docs/security.md.
+      - name: bandit
+        run: >
+          bandit -q -r db/bughunter_db backend/bughunter_api agent/bughunter_agent
+          worker/bughunter_worker demo-site/bughunter_demo scripts
+          -x scripts/node_modules,scripts/tests --severity-level medium
+      - name: npm audit (frontend)
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: npm audit (scripts)
+        working-directory: scripts
+        run: npm audit --audit-level=high
+
   docs:
     name: Docs & design (traceability, OpenAPI, schemas, diagrams)
     runs-on: ubuntu-latest
