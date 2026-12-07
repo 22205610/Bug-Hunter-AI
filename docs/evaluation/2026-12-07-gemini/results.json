@@ -1,0 +1,987 @@
+{
+  "evaluation_version": 1,
+  "meta": {
+    "target": "http://127.0.0.1:8080",
+    "clean_target": "http://127.0.0.1:8081",
+    "truth": "demo-site/planted_bugs.json",
+    "truth_version": "1.1.0",
+    "runs": 10,
+    "clean_runs": 2,
+    "steps": 30,
+    "minutes": 5.0,
+    "seed": 1,
+    "configs": {
+      "ai": "LLM chooses actions; detectors and the logic judge",
+      "random": "random clicks and edge-case values; deterministic detectors only"
+    },
+    "llm": "gemini:gemini-3.5-flash-lite",
+    "started_at": "2026-12-07T14:58:35+00:00"
+  },
+  "truth": [
+    {
+      "id": "CON-1",
+      "title": "Home page throws a script error on load",
+      "category": "console",
+      "holdout": false,
+      "categories": [
+        "console"
+      ],
+      "path_regex": "^/$",
+      "keywords": []
+    },
+    {
+      "id": "CON-2",
+      "title": "'Add to wishlist' button throws an error",
+      "category": "console",
+      "holdout": false,
+      "categories": [
+        "console"
+      ],
+      "path_regex": "^/products/[0-9]+$",
+      "keywords": []
+    },
+    {
+      "id": "CON-3",
+      "title": "Applying a coupon causes an unhandled promise rejection",
+      "category": "console",
+      "holdout": false,
+      "categories": [
+        "console"
+      ],
+      "path_regex": "^/cart$",
+      "keywords": []
+    },
+    {
+      "id": "CON-4",
+      "title": "Chat widget logs an error after sending a contact message",
+      "category": "console",
+      "holdout": true,
+      "categories": [
+        "console"
+      ],
+      "path_regex": "^/contact$",
+      "keywords": []
+    },
+    {
+      "id": "NET-1",
+      "title": "Footer link 'Shipping & returns' is broken",
+      "category": "network",
+      "holdout": false,
+      "categories": [
+        "network"
+      ],
+      "path_regex": ".*",
+      "keywords": [
+        "shipping"
+      ]
+    },
+    {
+      "id": "NET-2",
+      "title": "Cast-iron skillet product page returns a server error",
+      "category": "network",
+      "holdout": false,
+      "categories": [
+        "network"
+      ],
+      "path_regex": "^/products/4$",
+      "keywords": []
+    },
+    {
+      "id": "NET-3",
+      "title": "Reviews request fails for a product without reviews",
+      "category": "network",
+      "holdout": false,
+      "categories": [
+        "network"
+      ],
+      "path_regex": "^/(products/3|api/products/3/reviews)$",
+      "keywords": []
+    },
+    {
+      "id": "NET-4",
+      "title": "Newsletter sign-up calls a misspelled endpoint",
+      "category": "network",
+      "holdout": true,
+      "categories": [
+        "network"
+      ],
+      "path_regex": "^/(api/newsleter)?$",
+      "keywords": [
+        "newsletter",
+        "newsleter",
+        "subscri"
+      ]
+    },
+    {
+      "id": "PERF-1",
+      "title": "Deals page takes about 4 seconds to load",
+      "category": "performance",
+      "holdout": false,
+      "categories": [
+        "performance"
+      ],
+      "path_regex": "^/deals$",
+      "keywords": []
+    },
+    {
+      "id": "PERF-2",
+      "title": "Order history takes about 7 seconds to load",
+      "category": "performance",
+      "holdout": false,
+      "categories": [
+        "performance"
+      ],
+      "path_regex": "^/account/orders$",
+      "keywords": []
+    },
+    {
+      "id": "PERF-3",
+      "title": "About page is held up by a slow store-map script",
+      "category": "performance",
+      "holdout": true,
+      "categories": [
+        "performance"
+      ],
+      "path_regex": "^/(about|assets/store-map\\.js)$",
+      "keywords": []
+    },
+    {
+      "id": "VIS-1",
+      "title": "Home page heading overlaps the subtitle",
+      "category": "visual",
+      "holdout": false,
+      "categories": [
+        "visual"
+      ],
+      "path_regex": "^/$",
+      "keywords": [
+        "overlap",
+        "heading",
+        "subtitle",
+        "hero",
+        "made slowly"
+      ]
+    },
+    {
+      "id": "VIS-2",
+      "title": "Walnut cutting board photo is broken",
+      "category": "visual",
+      "holdout": false,
+      "categories": [
+        "visual",
+        "network"
+      ],
+      "path_regex": "^/(products/2|static/img/product-2-large\\.jpg)$",
+      "keywords": [
+        "image",
+        "photo",
+        "picture",
+        "product-2-large"
+      ]
+    },
+    {
+      "id": "VIS-3",
+      "title": "'Place order' button text is invisible",
+      "category": "visual",
+      "holdout": false,
+      "categories": [
+        "visual"
+      ],
+      "path_regex": "^/checkout$",
+      "keywords": [
+        "place order",
+        "contrast",
+        "invisible",
+        "readable"
+      ]
+    },
+    {
+      "id": "VIS-4",
+      "title": "Long product name is cut off on the products page",
+      "category": "visual",
+      "holdout": true,
+      "categories": [
+        "visual"
+      ],
+      "path_regex": "^/products$",
+      "keywords": [
+        "platter",
+        "stoneware",
+        "truncat"
+      ]
+    },
+    {
+      "id": "VAL-1",
+      "title": "Sign-up accepts an invalid email address",
+      "category": "validation",
+      "holdout": false,
+      "categories": [
+        "validation"
+      ],
+      "path_regex": "^/signup$",
+      "keywords": [
+        "email",
+        "e-mail"
+      ]
+    },
+    {
+      "id": "VAL-2",
+      "title": "Cart accepts a negative quantity",
+      "category": "validation",
+      "holdout": false,
+      "categories": [
+        "validation"
+      ],
+      "path_regex": "^/(cart|cart/update|checkout)$",
+      "keywords": [
+        "negative",
+        "quantity",
+        "-3",
+        "total"
+      ]
+    },
+    {
+      "id": "VAL-3",
+      "title": "Long contact message crashes the server",
+      "category": "validation",
+      "holdout": false,
+      "categories": [
+        "validation",
+        "network"
+      ],
+      "path_regex": "^/contact$",
+      "keywords": []
+    },
+    {
+      "id": "VAL-4",
+      "title": "Sign-up accepts passwords that do not match",
+      "category": "validation",
+      "holdout": true,
+      "categories": [
+        "validation"
+      ],
+      "path_regex": "^/signup$",
+      "keywords": [
+        "password",
+        "confirm",
+        "match"
+      ]
+    },
+    {
+      "id": "VAL-5",
+      "title": "Search crashes on an apostrophe",
+      "category": "validation",
+      "holdout": false,
+      "categories": [
+        "validation",
+        "network"
+      ],
+      "path_regex": "^/search$",
+      "keywords": []
+    }
+  ],
+  "summaries": [
+    {
+      "config": "ai",
+      "runs": 10,
+      "recall": 0.47000000000000003,
+      "recall_stdev": 0.2070963275601209,
+      "recall_seen": 0.4866666666666667,
+      "recall_holdout": 0.42000000000000004,
+      "precision": 1.0,
+      "false_positives_per_run": 0.0,
+      "duplicates_per_run": 0.1,
+      "clean_runs": 2,
+      "false_alarms_per_clean_run": 0.0,
+      "duration_s": 141.081,
+      "within_time_limit": 1.0,
+      "llm_calls": 19.4,
+      "by_category": {
+        "console": 0.375,
+        "network": 0.6,
+        "performance": 0.7666666666666667,
+        "visual": 0.6,
+        "validation": 0.16
+      },
+      "detection_rate": {
+        "CON-1": 1.0,
+        "CON-2": 0.1,
+        "CON-3": 0.0,
+        "CON-4": 0.4,
+        "NET-1": 1.0,
+        "NET-2": 0.8,
+        "NET-3": 0.5,
+        "NET-4": 0.1,
+        "PERF-1": 0.8,
+        "PERF-2": 0.8,
+        "PERF-3": 0.7,
+        "VIS-1": 1.0,
+        "VIS-2": 0.5,
+        "VIS-3": 0.1,
+        "VIS-4": 0.8,
+        "VAL-1": 0.4,
+        "VAL-2": 0.0,
+        "VAL-3": 0.1,
+        "VAL-4": 0.1,
+        "VAL-5": 0.2
+      },
+      "statuses": {
+        "completed": 5,
+        "failed": 7
+      },
+      "failed_runs": 7
+    },
+    {
+      "config": "random",
+      "runs": 10,
+      "recall": 0.395,
+      "recall_stdev": 0.059860949986893244,
+      "recall_seen": 0.4,
+      "recall_holdout": 0.38,
+      "precision": 1.0,
+      "false_positives_per_run": 0.0,
+      "duplicates_per_run": 0.0,
+      "clean_runs": 2,
+      "false_alarms_per_clean_run": 0.0,
+      "duration_s": 43.688,
+      "within_time_limit": 1.0,
+      "llm_calls": 0.0,
+      "by_category": {
+        "console": 0.325,
+        "network": 0.525,
+        "performance": 0.7333333333333333,
+        "visual": 0.575,
+        "validation": 0.0
+      },
+      "detection_rate": {
+        "CON-1": 1.0,
+        "CON-2": 0.3,
+        "CON-3": 0.0,
+        "CON-4": 0.0,
+        "NET-1": 1.0,
+        "NET-2": 0.9,
+        "NET-3": 0.2,
+        "NET-4": 0.0,
+        "PERF-1": 0.7,
+        "PERF-2": 0.5,
+        "PERF-3": 1.0,
+        "VIS-1": 1.0,
+        "VIS-2": 0.4,
+        "VIS-3": 0.0,
+        "VIS-4": 0.9,
+        "VAL-1": 0.0,
+        "VAL-2": 0.0,
+        "VAL-3": 0.0,
+        "VAL-4": 0.0,
+        "VAL-5": 0.0
+      },
+      "statuses": {
+        "completed": 12
+      },
+      "failed_runs": 0
+    }
+  ],
+  "runs": [
+    {
+      "config": "ai",
+      "run": 1,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 211.16,
+      "steps": 28,
+      "llm_calls": 29,
+      "score": {
+        "reported": 16,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "VAL-5",
+          "VAL-1",
+          "NET-3",
+          "CON-2",
+          "VAL-3",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "CON-4",
+          "NET-1",
+          "VIS-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 16,
+        "duplicates": 1,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-01"
+    },
+    {
+      "config": "ai",
+      "run": 2,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 199.13,
+      "steps": 29,
+      "llm_calls": 33,
+      "score": {
+        "reported": 11,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "VAL-1",
+          "NET-3",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "NET-1",
+          "VIS-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 11,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-02"
+    },
+    {
+      "config": "ai",
+      "run": 3,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 214.81,
+      "steps": 29,
+      "llm_calls": 37,
+      "score": {
+        "reported": 11,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "VAL-1",
+          "NET-3",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "NET-1",
+          "VIS-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 11,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-03"
+    },
+    {
+      "config": "ai",
+      "run": 4,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 227.9,
+      "steps": 28,
+      "llm_calls": 29,
+      "score": {
+        "reported": 14,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "VAL-5",
+          "NET-3",
+          "VIS-3",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "CON-4",
+          "NET-1",
+          "VIS-2",
+          "NET-4",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 14,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-04"
+    },
+    {
+      "config": "ai",
+      "run": 5,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 236.56,
+      "steps": 28,
+      "llm_calls": 30,
+      "score": {
+        "reported": 12,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "VAL-1",
+          "NET-3",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "CON-4",
+          "NET-1",
+          "VIS-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 12,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-05"
+    },
+    {
+      "config": "ai",
+      "run": 6,
+      "target": "buggy",
+      "status": "failed",
+      "duration_s": 69.43,
+      "steps": 8,
+      "llm_calls": 8,
+      "score": {
+        "reported": 7,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "NET-1",
+          "NET-2",
+          "PERF-1"
+        ],
+        "true_positives": 7,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-06"
+    },
+    {
+      "config": "ai",
+      "run": 7,
+      "target": "buggy",
+      "status": "failed",
+      "duration_s": 114.0,
+      "steps": 14,
+      "llm_calls": 15,
+      "score": {
+        "reported": 10,
+        "found": [
+          "CON-1",
+          "VAL-4",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "CON-4",
+          "NET-1",
+          "NET-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 10,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-07"
+    },
+    {
+      "config": "ai",
+      "run": 8,
+      "target": "buggy",
+      "status": "failed",
+      "duration_s": 99.26,
+      "steps": 9,
+      "llm_calls": 10,
+      "score": {
+        "reported": 8,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "NET-1",
+          "NET-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 8,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-08"
+    },
+    {
+      "config": "ai",
+      "run": 9,
+      "target": "buggy",
+      "status": "failed",
+      "duration_s": 14.73,
+      "steps": 1,
+      "llm_calls": 0,
+      "score": {
+        "reported": 3,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "NET-1"
+        ],
+        "true_positives": 3,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-09"
+    },
+    {
+      "config": "ai",
+      "run": 10,
+      "target": "buggy",
+      "status": "failed",
+      "duration_s": 23.83,
+      "steps": 3,
+      "llm_calls": 3,
+      "score": {
+        "reported": 3,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "NET-1"
+        ],
+        "true_positives": 3,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/buggy-10"
+    },
+    {
+      "config": "ai",
+      "run": 1,
+      "target": "clean",
+      "status": "failed",
+      "duration_s": 1.28,
+      "steps": 1,
+      "llm_calls": 0,
+      "score": {
+        "reported": 0,
+        "found": [],
+        "true_positives": 0,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/clean-01"
+    },
+    {
+      "config": "ai",
+      "run": 2,
+      "target": "clean",
+      "status": "failed",
+      "duration_s": 0.77,
+      "steps": 1,
+      "llm_calls": 0,
+      "score": {
+        "reported": 0,
+        "found": [],
+        "true_positives": 0,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "ai/clean-02"
+    },
+    {
+      "config": "random",
+      "run": 1,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 48.41,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 10,
+        "found": [
+          "CON-1",
+          "NET-3",
+          "CON-2",
+          "VIS-1",
+          "VIS-4",
+          "NET-1",
+          "PERF-2",
+          "NET-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 10,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-01"
+    },
+    {
+      "config": "random",
+      "run": 2,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 42.58,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 7,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "VIS-1",
+          "NET-1",
+          "VIS-4",
+          "PERF-3",
+          "PERF-1"
+        ],
+        "true_positives": 7,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-02"
+    },
+    {
+      "config": "random",
+      "run": 3,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 34.24,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 6,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "VIS-4",
+          "NET-1",
+          "NET-2",
+          "PERF-3"
+        ],
+        "true_positives": 6,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-03"
+    },
+    {
+      "config": "random",
+      "run": 4,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 66.36,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 7,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "VIS-2",
+          "NET-1",
+          "PERF-2",
+          "PERF-3",
+          "PERF-1"
+        ],
+        "true_positives": 7,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-04"
+    },
+    {
+      "config": "random",
+      "run": 5,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 29.43,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 9,
+        "found": [
+          "CON-1",
+          "NET-3",
+          "VIS-1",
+          "VIS-2",
+          "NET-1",
+          "PERF-2",
+          "VIS-4",
+          "NET-2",
+          "PERF-3"
+        ],
+        "true_positives": 9,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-05"
+    },
+    {
+      "config": "random",
+      "run": 6,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 43.32,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 7,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "VIS-4",
+          "NET-1",
+          "NET-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 7,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-06"
+    },
+    {
+      "config": "random",
+      "run": 7,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 38.01,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 9,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "CON-2",
+          "VIS-1",
+          "VIS-4",
+          "NET-1",
+          "VIS-2",
+          "PERF-3",
+          "PERF-1"
+        ],
+        "true_positives": 9,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-07"
+    },
+    {
+      "config": "random",
+      "run": 8,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 40.42,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 8,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "NET-1",
+          "VIS-4",
+          "PERF-2",
+          "NET-2",
+          "PERF-3",
+          "PERF-1"
+        ],
+        "true_positives": 8,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-08"
+    },
+    {
+      "config": "random",
+      "run": 9,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 45.36,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 8,
+        "found": [
+          "CON-1",
+          "VIS-1",
+          "NET-1",
+          "VIS-4",
+          "VIS-2",
+          "NET-2",
+          "PERF-1",
+          "PERF-3"
+        ],
+        "true_positives": 8,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-09"
+    },
+    {
+      "config": "random",
+      "run": 10,
+      "target": "buggy",
+      "status": "completed",
+      "duration_s": 48.75,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 8,
+        "found": [
+          "NET-2",
+          "CON-1",
+          "CON-2",
+          "VIS-1",
+          "VIS-4",
+          "PERF-2",
+          "NET-1",
+          "PERF-3"
+        ],
+        "true_positives": 8,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/buggy-10"
+    },
+    {
+      "config": "random",
+      "run": 1,
+      "target": "clean",
+      "status": "completed",
+      "duration_s": 13.9,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 0,
+        "found": [],
+        "true_positives": 0,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/clean-01"
+    },
+    {
+      "config": "random",
+      "run": 2,
+      "target": "clean",
+      "status": "completed",
+      "duration_s": 13.46,
+      "steps": 30,
+      "llm_calls": 0,
+      "score": {
+        "reported": 0,
+        "found": [],
+        "true_positives": 0,
+        "duplicates": 0,
+        "false_positives": []
+      },
+      "report_dir": "random/clean-02"
+    }
+  ]
+}
