@@ -14,6 +14,7 @@
 | Demo site | [Demo shop and planted bugs](../demo-site/README.md) · [ground truth](../demo-site/planted_bugs.json) | 3 |
 | Evaluation | [Evaluation results: AI vs random baseline](evaluation/results.md) · [raw data](evaluation/2026-12-06-gemini/) | 4 |
 | Evaluation | [NFR-2: API latency and live events during a run](evaluation/nfr-2-latency.md) | 5 |
+| Testing | [Dashboard end-to-end, accessibility and keyboard tests; usability test protocol](testing/dashboard-e2e.md) | 6 |
 | Security | [Security review: scans, OWASP Top 10:2025 checklist, open items](security/review.md) | 5 |
 | Decisions | [Architecture decision records](adr/README.md) | ongoing |
 

@@ -180,7 +180,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
 
   compose:
-    name: Docker Compose smoke test
+    name: Docker Compose smoke and end-to-end tests
     runs-on: ubuntu-latest
     needs: [python, frontend]
     steps:
@@ -234,6 +234,29 @@ jobs:
         run: python scripts/smoke_run.py
       - name: "NFR-2: API p95 and live-event delay while a run is in progress"
         run: python scripts/measure_latency.py --seconds 20
+      # The dashboard end to end in a browser (US-1..27 acceptance criteria), with axe-core
+      # (no serious WCAG 2.1 AA problem) and a keyboard-only pass (NFR-16). Runs use Ollama,
+      # which the stand-in above answers.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the end-to-end test tools
+        working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Dashboard end-to-end, accessibility and keyboard tests (Playwright)
+        working-directory: frontend
+        run: npm run e2e
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
       - name: Show logs on failure
         if: failure()
         run: docker compose logs

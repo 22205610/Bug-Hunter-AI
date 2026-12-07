@@ -10,6 +10,7 @@ npm run dev        # http://localhost:3000 (the API at NEXT_PUBLIC_API_URL, defa
 npm run lint
 npm run typecheck
 npm test
+npm run e2e         # needs the compose stack running; see docs/testing/dashboard-e2e.md
 npm run api:types  # after changing docs/architecture/openapi.yaml
 ```
 
@@ -34,4 +35,5 @@ default AI model; Docker Compose passes the worker's `LLM_PROVIDER`.
 | `src/components/results/` | The results on the run page (counts, filters, triage, compare, report, delete screenshots) and the bug page |
 | `src/app/(app)/` | Pages for signed-in users, behind `AuthGuard` and `AppShell` |
 | `src/components/ui/` | Accessible form parts: `TextField`, `Button`, `FormError` |
+| `e2e/` | Playwright end-to-end, accessibility (axe-core) and keyboard tests against the compose stack ([how to run](../docs/testing/dashboard-e2e.md)) |
 | `src/test/` | Test helpers: the mock API (MSW), an in-memory projects and runs API (with a run's live WebSocket), providers, a `next/navigation` stand-in |
