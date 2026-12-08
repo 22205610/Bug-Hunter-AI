@@ -68,7 +68,7 @@ Types: **Story** (US-*, see [user stories](../requirements/user-stories.md)) or 
 | T-3 | Phase 7: test plan, E2E tests, bandit / npm audit, OWASP checklist | Task | Must | 8 | S6 | Done (test plan: docs/testing/test-plan.md) | NFR-8, NFR-9, NFR-10, NFR-13 |
 | US-29 | Measure the agent's quality | Story | Must | 8 | S6 | Done | FR-33, NFR-1, NFR-7, NFR-19 |
 | T-4 | Phase 10: README, user and developer guides, API docs | Task | Must | 5 | S6 | Done (docs/guides/) | NFR-17 |
-| US-31 | Present with confidence (demo script, backup video, Q&A brief) | Story | Must | 3 | S6 | In progress (script and Q&A brief done; video to record) | NFR-15 |
+| US-31 | Present with confidence (demo script, backup screenshots, Q&A brief) | Story | Must | 3 | S6 | Done (backup screenshots instead of a video, agreed with the supervisor) | NFR-15 |
 | US-32 | Scan from the command line | Story | Could | 3 | — | Done | FR-36 |
 | US-33 | Scan on every pull request | Story | Could | 3 | — | To do | FR-37 |
 | US-34 | Watch a recording of each bug | Story | Could | 5 | — | To do | FR-38 |

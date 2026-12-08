@@ -12,8 +12,8 @@ is here. A live run takes 3–4 minutes, longer than the demo, so you **start a 
 3. Have **two finished runs** of it (for the comparison): if needed, start two runs with
    *Gemini*, 30 steps, and wait for both to finish. Review two or three of their bugs
    (*Confirmed*), so the precision shows.
-4. Check plan B: Ollama is running (`ollama list` shows `gemma3:4b`), and the backup video
-   plays on the presenting laptop.
+4. Check plan B: Ollama is running (`ollama list` shows `gemma3:4b`), and the backup screenshots
+   are on the presenting laptop.
 5. Do not run other Gemini jobs that day or the morning of the talk: the free tier allows a
    limited number of requests per day.
 
@@ -40,13 +40,19 @@ closed, notifications off.
 | What fails | What you do | Say |
 |---|---|---|
 | The run fails with "rate limited" or "high demand" (Google's free tier) | Click **New run** again, choose **Ollama (on this computer)**, **Start run**. Show it running for 10 s, then continue at 1:05. | "The free online AI is busy; it also runs privately on this laptop, just slower." |
-| The page does not load, or the laptop misbehaves | Play the backup video from 0:15 and talk over it with the same lines. | "Here is a recording of the same demo." |
+| The page does not load, or the laptop misbehaves | Show the backup screenshots in order and talk over them with the same lines. | "Here are screenshots of the same demo." |
 | A question you cannot answer | "Good question; the developer can answer that in detail afterwards." | — |
 
-## Recording the backup video (10 minutes, once)
+## Backup screenshots (10 minutes, once)
 
-1. Prepare as for the talk (the day-before list).
-2. On macOS: QuickTime Player → File → New Screen Recording → record the browser window only.
-3. Do the clicks of 0:15 to 2:30 calmly, without talking (the presenter talks over it).
-   Wait on the run page until two or three steps have appeared.
-4. Save it as `bug-hunter-demo.mov` on the presenting laptop **and** on a USB stick.
+Screenshots of the dashboard replace a live demo if the laptop or the network fails. Take
+them after the day-before list (Cmd-Shift-4, then Space, then click the browser window):
+
+1. The project page with its run history.
+2. A run in progress: the live screenshot and two or three actions with their reasons.
+3. The results of a finished run: the severity counts and the bug list.
+4. One bug opened: description, steps to reproduce and screenshot.
+5. The comparison with an earlier run (new, fixed, still there).
+
+Keep them on the presenting laptop and on a USB stick, in this order, so they can be shown
+as slides.

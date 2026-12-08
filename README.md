@@ -218,7 +218,7 @@ may use submitted data (screenshots and page content) to improve their models.
 - [x] Phase 7: QA of our own system ([test plan](docs/testing/test-plan.md), [security review](docs/security/review.md))
 - [x] Phase 8: AI evaluation: recall 48% → 66% (target 70% not reached), precision 100%; external site tested, 3 faults found and fixed ([results](docs/evaluation/results.md))
 - [ ] Phase 9: Stretch goals (optional; not planned)
-- [ ] Phase 10: Documentation and delivery: guides, demo script and Q&A brief done; backup video to record
+- [x] Phase 10: Documentation and delivery: guides, demo script with backup screenshots, Q&A brief
 
 ## License
 
