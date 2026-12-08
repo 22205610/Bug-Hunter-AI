@@ -42,6 +42,7 @@ describe("the run page", () => {
     expect(screen.getByText("Waiting for a free worker.")).toHaveAttribute("role", "status");
     expect(await screen.findByRole("link", { name: "← Demo shop" })).toHaveAttribute("href", `/projects/${project.id}`);
     expect(fact("Steps")).toBe("0 of at most 12");
+    expect(screen.getByText("Waiting to start")).toBeInTheDocument();
     expect(fact("AI model")).toBe("Ollama (on this computer)");
     expect(fact("Time limit")).toBe("2 min");
     expect(fact("Look for")).toBe("JavaScript errors, Layout problems");
@@ -62,6 +63,10 @@ describe("the run page", () => {
     expect(screen.getByText(/This page updates by itself\./)).toHaveAttribute("role", "status");
     expect(fact("Steps")).toBe("3 of at most 30");
     expect(fact("Duration")).toMatch(/^\d+ s$/);
+    const progress = screen.getByRole("progressbar", { name: "Steps taken" });
+    expect(progress).toHaveAttribute("aria-valuenow", "3");
+    expect(progress).toHaveAttribute("aria-valuemax", "30");
+    expect(screen.getByText("Exploring the site")).toBeInTheDocument();
 
     Object.assign(api.runs.get(run.id)!, {
       status: "completed",

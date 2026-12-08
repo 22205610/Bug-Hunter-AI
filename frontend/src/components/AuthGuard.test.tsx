@@ -114,4 +114,29 @@ describe("AppShell", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("temporarily unavailable");
     expect(screen.getByText("Secret projects")).toBeInTheDocument();
   });
+
+  it("opens and closes the menu on small screens, and marks the current page", async () => {
+    server.use(http.get(url("/api/auth/me"), () => HttpResponse.json(USER)));
+    navigation.pathname = "/runs/r1";
+    renderApp();
+    await screen.findByText("Secret projects");
+
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "New project" })).not.toHaveAttribute("aria-current");
+    const toggle = screen.getByRole("button", { name: "Open menu" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Close menu" })).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Close menu" }));
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("marks New project on its own page", async () => {
+    server.use(http.get(url("/api/auth/me"), () => HttpResponse.json(USER)));
+    navigation.pathname = "/projects/new";
+    renderApp();
+    await screen.findByText("Secret projects");
+    expect(screen.getByRole("link", { name: "New project" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Projects" })).not.toHaveAttribute("aria-current");
+  });
 });

@@ -39,12 +39,14 @@ export function validate(mode: Mode, email: string, password: string): Errors {
 const TEXT = {
   login: {
     heading: "Sign in",
+    intro: "Welcome back. Sign in to see your projects and runs.",
     submit: "Sign in",
     busy: "Signing in…",
     other: { prompt: "No account yet?", link: "Create one", href: "/register" },
   },
   register: {
     heading: "Create an account",
+    intro: "Start testing your sites in a few minutes. The account stays on this computer.",
     submit: "Create account",
     busy: "Creating account…",
     other: { prompt: "Already have an account?", link: "Sign in", href: "/login" },
@@ -80,8 +82,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const otherHref = next === "/projects" ? text.other.href : `${text.other.href}?next=${encodeURIComponent(next)}`;
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{text.heading}</h1>
+    <div className="flex w-full max-w-sm animate-slide-up flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <h1 className="page-title">{text.heading}</h1>
+        <p className="text-slate-600">{text.intro}</p>
+      </div>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-label={text.heading}>
         <FormError message={mutation.error ? authErrorMessage(mutation.error, mode) : null} />
         <TextField
@@ -105,13 +110,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
           error={errors.password}
           hint={mode === "register" ? `At least ${PASSWORD_MIN} characters.` : undefined}
         />
-        <Button type="submit" busy={mutation.isPending}>
+        <Button type="submit" busy={mutation.isPending} className="mt-2 w-full py-2.5">
           {mutation.isPending ? text.busy : text.submit}
         </Button>
       </form>
-      <p className="text-sm text-zinc-700">
+      <p className="border-t border-slate-200 pt-6 text-center text-sm text-slate-600">
         {text.other.prompt}{" "}
-        <Link href={otherHref} className="font-medium text-blue-700 underline">
+        <Link href={otherHref} className="link">
           {text.other.link}
         </Link>
       </p>

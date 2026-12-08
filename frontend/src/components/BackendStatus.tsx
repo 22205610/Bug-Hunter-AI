@@ -27,10 +27,14 @@ export function BackendStatus({ check = fetchHealth }: { check?: () => Promise<H
   }, [check]);
 
   return (
-    <div role="status" aria-live="polite" className="rounded-lg border border-zinc-200 p-4 text-sm">
-      {state.kind === "loading" && <span className="text-zinc-600">Checking backend…</span>}
+    <div role="status" aria-live="polite" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm shadow-card ring-1 ring-slate-200">
+      <span
+        aria-hidden="true"
+        className={`size-2 rounded-full ${state.kind === "ok" ? "bg-emerald-500" : state.kind === "error" ? "bg-red-500" : "animate-pulse bg-slate-400"}`}
+      />
+      {state.kind === "loading" && <span className="text-slate-600">Checking backend…</span>}
       {state.kind === "ok" && (
-        <span className="text-green-700">
+        <span className="text-emerald-800">
           Backend online · v{state.health.version} ({state.health.environment})
         </span>
       )}

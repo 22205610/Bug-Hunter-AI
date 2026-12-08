@@ -32,7 +32,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   }
   if (!me.data) {
     return (
-      <p role="status" className="px-6 py-16 text-center text-zinc-600">
+      <p role="status" className="px-6 py-16 text-center text-slate-600">
         Loading…
       </p>
     );

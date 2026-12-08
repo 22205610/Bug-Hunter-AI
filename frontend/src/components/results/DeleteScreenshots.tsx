@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { CardHeading } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { resultErrorMessage, useDeleteScreenshots } from "@/lib/results";
@@ -17,17 +18,15 @@ export function DeleteScreenshots({ runId }: { runId: string }) {
   }, [asking]);
 
   return (
-    <section aria-labelledby="shots-heading" className="flex flex-col gap-3 rounded-lg border border-red-200 p-5">
-      <h2 id="shots-heading" className="text-lg font-semibold">
-        Screenshots
-      </h2>
+    <section aria-labelledby="shots-heading" className="card-danger flex flex-col gap-4">
+      <CardHeading id="shots-heading" icon="camera" title="Screenshots" />
       {remove.isSuccess ? (
-        <p role="status" className="text-sm text-zinc-700">
+        <p role="status" className="text-sm text-slate-700">
           The screenshots of this run were deleted. Its bugs and steps are kept.
         </p>
       ) : !asking ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-zinc-700">
+          <p className="text-sm text-slate-700">
             Screenshots can show what was on your site. Delete them when you no longer need them.
           </p>
           <Button variant="secondary" onClick={() => setAsking(true)}>
@@ -36,7 +35,7 @@ export function DeleteScreenshots({ runId }: { runId: string }) {
         </div>
       ) : (
         <div ref={question} tabIndex={-1} role="group" aria-labelledby="shots-question" className="flex flex-col gap-3">
-          <p id="shots-question" className="text-sm text-zinc-800">
+          <p id="shots-question" className="text-sm text-slate-800">
             Delete every screenshot of this run? Its bugs and steps are kept, without images, and
             reports made later have none. This cannot be undone.
           </p>

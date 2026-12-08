@@ -3,11 +3,13 @@
 import { useId } from "react";
 
 import { INPUT } from "@/components/ui/field";
+import { useToast } from "@/components/ui/Toast";
 import { TRIAGES, TRIAGE_TEXT, resultErrorMessage, useTriage, type Bug, type Triage } from "@/lib/results";
 
 /** FR-29: one control per bug; the choice is saved at once. */
 export function TriageSelect({ bug, label }: { bug: Bug; label: string }) {
   const triage = useTriage(bug);
+  const toast = useToast();
   const id = useId();
   const error = triage.error ? resultErrorMessage(triage.error) : null;
   const value = triage.isPending && triage.variables ? triage.variables : bug.triage;
@@ -21,8 +23,11 @@ export function TriageSelect({ bug, label }: { bug: Bug; label: string }) {
         value={value}
         disabled={triage.isPending}
         aria-describedby={error ? `${id}-error` : undefined}
-        onChange={(e) => triage.mutate(e.target.value as Triage)}
-        className={`${INPUT} w-auto py-1 text-sm`}
+        onChange={(e) => {
+          const next = e.target.value as Triage;
+          triage.mutate(next, { onSuccess: () => toast(`Marked as ${TRIAGE_TEXT[next].toLowerCase()}`) });
+        }}
+        className={`${INPUT} py-1.5 text-sm`}
       >
         {TRIAGES.map((t) => (
           <option key={t} value={t}>

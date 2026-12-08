@@ -13,7 +13,7 @@ export function FieldText({
   return (
     <>
       {hint && (
-        <p id={hintId} className="text-sm text-zinc-600">
+        <p id={hintId} className="text-sm text-slate-600">
           {hint}
         </p>
       )}

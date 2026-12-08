@@ -16,7 +16,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="flex min-h-full flex-col bg-white font-sans text-zinc-900">
+      <body className="flex min-h-full flex-col bg-slate-50 font-sans text-slate-900">
         <Providers>{children}</Providers>
       </body>
     </html>

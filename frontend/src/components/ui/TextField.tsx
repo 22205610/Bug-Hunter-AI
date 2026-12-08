@@ -14,8 +14,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
 export function TextField({ label, error, hint, className, ...input }: Props) {
   const ids = useFieldIds(hint, error);
   return (
-    <div className={`flex flex-col gap-1 ${className ?? ""}`}>
-      <label htmlFor={ids.id} className="text-sm font-medium text-zinc-800">
+    <div className={`flex flex-col gap-1.5 ${className ?? ""}`}>
+      <label htmlFor={ids.id} className="text-sm font-medium text-slate-800">
         {label}
       </label>
       <input

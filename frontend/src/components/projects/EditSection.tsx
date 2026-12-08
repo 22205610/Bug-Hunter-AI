@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { CardHeading } from "@/components/ui/PageHeader";
 import { useUpdateProject, type Project } from "@/lib/projects";
 
 import { ProjectForm, type ProjectValues } from "./ProjectForm";
@@ -47,10 +48,8 @@ export function EditSection({ project }: { project: Project }) {
   }
 
   return (
-    <section aria-labelledby="edit-heading" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-5">
-      <h2 id="edit-heading" className="text-lg font-semibold">
-        Details
-      </h2>
+    <section aria-labelledby="edit-heading" className="card flex flex-col gap-4">
+      <CardHeading id="edit-heading" icon="settings" title="Details" />
       <ProjectForm
         key={project.updated_at} // start from the saved values after each save
         label="Project details"
@@ -63,7 +62,7 @@ export function EditSection({ project }: { project: Project }) {
         urlHint={(url) => urlChangeHint(project, url)}
       />
       {saved && (
-        <p role="status" className="text-sm text-green-800">
+        <p role="status" className="notice-success">
           Changes saved.
         </p>
       )}

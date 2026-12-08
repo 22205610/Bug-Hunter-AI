@@ -10,7 +10,7 @@ export function ScreenshotImage({ id, alt, baseUrl }: { id: string; alt: string;
   const [failed, setFailed] = useState<string | null>(null);
   if (failed === id) {
     return (
-      <div className="flex aspect-video items-center justify-center rounded-md border border-dashed border-zinc-300 text-sm text-zinc-600">
+      <div className="flex aspect-video items-center justify-center bg-slate-50 text-sm text-slate-600">
         Screenshot unavailable
       </div>
     );
@@ -21,7 +21,7 @@ export function ScreenshotImage({ id, alt, baseUrl }: { id: string; alt: string;
       key={id}
       src={`${baseUrl}/api/screenshots/${id}`}
       alt={alt}
-      className="w-full rounded-md border border-zinc-200"
+      className="block w-full"
       onError={() => setFailed(id)}
     />
   );

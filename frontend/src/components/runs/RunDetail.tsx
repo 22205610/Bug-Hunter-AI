@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { formatDateTime } from "@/components/projects/format";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
+import { Icon } from "@/components/ui/Icon";
+import { CardHeading, PageHeader } from "@/components/ui/PageHeader";
 import { useProject } from "@/lib/projects";
 import {
   DETECTORS,
@@ -63,11 +65,11 @@ function Facts({ run, now }: { run: Run; now: number }) {
     ...(run.config.focus ? [["Focus", run.config.focus] as [string, string]] : []),
   ];
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+    <dl className="flex flex-col divide-y divide-slate-100 text-sm">
       {rows.map(([term, value]) => (
-        <div key={term} className="contents">
-          <dt className="text-zinc-600">{term}</dt>
-          <dd className="break-words">{value}</dd>
+        <div key={term} className="flex justify-between gap-4 py-2 first:pt-0 last:pb-0">
+          <dt className="shrink-0 text-slate-500">{term}</dt>
+          <dd className="min-w-0 text-right font-medium break-words text-slate-800">{value}</dd>
         </div>
       ))}
     </dl>
@@ -80,6 +82,7 @@ function CancelButton({ run }: { run: Run }) {
     <div className="flex flex-col items-start gap-2">
       <FormError message={cancel.error ? runErrorMessage(cancel.error) : null} />
       <Button variant="secondary" busy={cancel.isPending} onClick={() => cancel.mutate()}>
+        {!cancel.isPending && <Icon name="x" />}
         {cancel.isPending ? "Cancelling…" : "Cancel run"}
       </Button>
     </div>
@@ -93,17 +96,17 @@ export function RunDetail() {
   const now = useNow(active);
   const project = useProject(run.data?.project_id ?? "");
 
-  if (run.isPending) return <p role="status" className="text-zinc-600">Loading run…</p>;
+  if (run.isPending) return <p role="status" className="text-slate-600">Loading run…</p>;
   if (run.isError) {
     const missing = run.error.status === 404 || run.error.status === 422;
     return (
       <div className="flex flex-col items-start gap-4">
-        <Link href="/projects" className="text-sm text-blue-700 underline">← All projects</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <Link href="/projects" className="back-link">← All projects</Link>
+        <h1 className="page-title">
           {missing ? "Run not found" : "Run unavailable"}
         </h1>
         {missing ? (
-          <p className="text-zinc-700">It may have been deleted with its project, or the link is wrong.</p>
+          <p className="text-slate-700">It may have been deleted with its project, or the link is wrong.</p>
         ) : (
           <>
             <FormError message={runErrorMessage(run.error)} />
@@ -115,37 +118,76 @@ export function RunDetail() {
   }
 
   const r = run.data;
+  const maxSteps = r.config.max_steps ?? 30;
+  const summary = (
+    <section aria-labelledby="facts-heading" className="card flex flex-col gap-4">
+      <CardHeading id="facts-heading" icon="info" title="Summary" />
+      <Facts run={r} now={now} />
+    </section>
+  );
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
-      <Link href={`/projects/${r.project_id}`} className="text-sm text-blue-700 underline">
-        ← {project.data?.name ?? "Project"}
-      </Link>
-      <header className="flex flex-col gap-2">
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        back={{ href: `/projects/${r.project_id}`, label: project.data?.name ?? "Project" }}
+        icon="play"
+        eyebrow={project.data?.name ?? "Run"}
+        title="Run"
+        actions={active ? <CancelButton run={r} /> : undefined}
+      >
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Run</h1>
           <RunStatusBadge status={r.status} />
-        </div>
-        {/* Announced when the status changes (polling), without moving focus. */}
-        <p role="status" className="text-zinc-700">
-          {STATE_TEXT[r.status]}
-        </p>
-        {r.error && (
-          <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
-            {r.error}
+          {/* Announced when the status changes (polling), without moving focus. */}
+          <p role="status" className="text-slate-600">
+            {STATE_TEXT[r.status]}
           </p>
-        )}
-      </header>
-      {active && <CancelButton run={r} />}
+        </div>
+        {r.error && <p className="notice-error mt-1">{r.error}</p>}
+      </PageHeader>
+      {active && <Progress steps={r.stats.steps} max={maxSteps} running={r.status === "running"} />}
       {/* Once the run has finished, its results come first (US-24..27). */}
       {!active && <RunResults runId={r.id} />}
+      <div className="grid items-start gap-6 xl:grid-cols-3">
+        <div className="min-w-0 xl:col-span-2">
+          <LiveRun key={r.id} runId={r.id} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          {summary}
+          {!active && <ReportActions runId={r.id} />}
+          {!active && <DeleteScreenshots runId={r.id} />}
+        </div>
+      </div>
       {!active && <CompareRuns run={r} />}
-      {!active && <ReportActions runId={r.id} />}
-      <LiveRun key={r.id} runId={r.id} />
-      <section aria-labelledby="facts-heading" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-5">
-        <h2 id="facts-heading" className="text-lg font-semibold">Summary</h2>
-        <Facts run={r} now={now} />
-      </section>
-      {!active && <DeleteScreenshots runId={r.id} />}
+    </div>
+  );
+}
+
+/** How far a running run is: steps taken against the step limit. */
+function Progress({ steps, max, running }: { steps: number; max: number; running: boolean }) {
+  const share = Math.min(100, Math.round((steps / Math.max(1, max)) * 100));
+  return (
+    <div className="card flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="flex items-center gap-2 font-medium text-slate-800">
+          <span aria-hidden="true" className={`size-2.5 rounded-full ${running ? "animate-pulse-ring bg-brand-600" : "bg-slate-400"}`} />
+          {running ? "Exploring the site" : "Waiting to start"}
+        </span>
+        <span className="text-slate-600 tabular-nums">
+          {steps} / {max} steps
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Steps taken"
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={steps}
+        className="h-2.5 overflow-hidden rounded-full bg-slate-100"
+      >
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-brand-500 to-violet-500 transition-[width] duration-700 ease-out"
+          style={{ width: `${share}%` }}
+        />
+      </div>
     </div>
   );
 }

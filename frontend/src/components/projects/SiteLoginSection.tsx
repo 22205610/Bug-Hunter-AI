@@ -5,6 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
+import { CardHeading } from "@/components/ui/PageHeader";
+import { useToast } from "@/components/ui/Toast";
 import { TextField } from "@/components/ui/TextField";
 import {
   loginErrors,
@@ -17,6 +19,7 @@ import {
 
 function LoginForm({ project, onDone }: { project: Project; onDone?: () => void }) {
   const save = useSaveLogin(project.id);
+  const toast = useToast();
   const [username, setUsername] = useState(project.credentials_username ?? "");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<LoginErrors>({});
@@ -31,6 +34,7 @@ function LoginForm({ project, onDone }: { project: Project; onDone?: () => void 
       { username: username.trim(), password },
       {
         onSuccess: () => {
+          toast("Login saved");
           setPassword(""); // not kept in the page once stored
           onDone?.();
         },
@@ -78,17 +82,19 @@ function LoginForm({ project, onDone }: { project: Project; onDone?: () => void 
  */
 export function SiteLoginSection({ project }: { project: Project }) {
   const remove = useRemoveLogin(project.id);
+  const toast = useToast();
   const [replacing, setReplacing] = useState(false);
 
   return (
-    <section aria-labelledby="login-heading" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="login-heading" className="text-lg font-semibold">
-          Site login <span className="text-sm font-normal text-zinc-600">(optional)</span>
-        </h2>
+    <section aria-labelledby="login-heading" className="card flex flex-col gap-4">
+      <CardHeading
+        id="login-heading"
+        icon="key"
+        title={<>Site login <span className="text-sm font-normal text-slate-600">(optional)</span></>}
+      >
         {project.has_credentials && <Badge tone="good">Saved</Badge>}
-      </div>
-      <p className="text-sm text-zinc-700">
+      </CardHeading>
+      <p className="text-sm text-slate-700">
         With a test account, runs can sign in and test pages behind the login. Use a test
         account, not a real one. It is stored encrypted, the password is never shown again, and
         the AI model never sees it: the browser types it.
@@ -96,9 +102,9 @@ export function SiteLoginSection({ project }: { project: Project }) {
       {project.has_credentials && !replacing ? (
         <div className="flex flex-col gap-3">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-zinc-600">Username</dt>
+            <dt className="text-slate-600">Username</dt>
             <dd>{project.credentials_username}</dd>
-            <dt className="text-zinc-600">Password</dt>
+            <dt className="text-slate-600">Password</dt>
             <dd>
               <span aria-hidden="true">••••••••</span>
               <span className="sr-only">hidden</span>
@@ -109,7 +115,7 @@ export function SiteLoginSection({ project }: { project: Project }) {
             <Button variant="secondary" onClick={() => setReplacing(true)}>
               Replace login
             </Button>
-            <Button variant="secondary" busy={remove.isPending} onClick={() => remove.mutate()}>
+            <Button variant="secondary" busy={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: () => toast("Login removed") })}>
               Remove login
             </Button>
           </div>

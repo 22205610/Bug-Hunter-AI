@@ -19,10 +19,10 @@ export function CheckboxField({ label, error, hint, ...input }: Props) {
           type="checkbox"
           aria-invalid={ids.invalid}
           aria-describedby={ids.describedBy}
-          className="mt-1 size-4 accent-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className="mt-0.5 size-4 accent-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           {...input}
         />
-        <label htmlFor={ids.id} className="text-sm text-zinc-800">
+        <label htmlFor={ids.id} className="text-sm font-medium text-slate-800">
           {label}
         </label>
       </div>
