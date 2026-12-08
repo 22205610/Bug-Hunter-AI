@@ -21,7 +21,7 @@
 | Testing | [Test plan: levels, criteria, inventory, NFR traceability](testing/test-plan.md) | 7 |
 | Testing | [Dashboard end-to-end, accessibility and keyboard tests; usability test protocol](testing/dashboard-e2e.md) | 6 |
 | Security | [Security review: scans, OWASP Top 10:2025 checklist, open items](security/review.md) | 5 |
-| Presentation | [Demo script with plan B and backup screenshots](presentation/demo-script.md) · [Q&A brief](presentation/qa-brief.md) | 10 |
+| Presentation | [Slides with speaker notes](presentation/bug-hunter-presentation.pptx) · [Demo script with plan B and backup screenshots](presentation/demo-script.md) · [Q&A brief](presentation/qa-brief.md) | 10 |
 | Decisions | [Architecture decision records](adr/README.md) | ongoing |
 
 **Traceability:** SRS requirement (FR or NFR) → user story → backlog item → sprint. The chain is
