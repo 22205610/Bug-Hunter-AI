@@ -32,7 +32,7 @@ closed, notifications off.
 | 1:45 | Under **Review of this bug** choose **Confirmed**. Go back. | "The AI can be wrong, so you review its reports. That gives the run's precision: how many reports were real." |
 | 2:05 | **Compare with an earlier run**: choose the other finished run. | "After a fix, compare two runs: new bugs, fixed bugs, and bugs still there." |
 | 2:20 | **Download PDF** (or open the evaluation slide) | "And here is how well it works." |
-| 2:30 | Evaluation slide | "On our demo shop with 20 planted bugs, it found 63% per run against 40% for random clicking, and every bug it reported was real. Five bugs were hidden from us while building it; it found 56% of those." |
+| 2:30 | Evaluation slide | "On our demo shop with 20 planted bugs, it found 66% per run against 40% for random clicking, and every bug it reported was real. Five bugs were hidden from us while building it; it found 76% of those." |
 | 2:50 | — | "It runs on a laptop, keeps data local with Ollama, and has more than 1,700 automated tests. Thank you." |
 
 ## Plan B

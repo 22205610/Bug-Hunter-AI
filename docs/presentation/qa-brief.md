@@ -1,7 +1,7 @@
 # Q&A brief
 
 Short, accurate answers for the presenters. Each points to the document with the detail.
-Numbers are from the evaluation of 2026-12-07; check [results.md](../evaluation/results.md)
+Numbers are from the evaluation of 2026-12-08; check [results.md](../evaluation/results.md)
 for the latest before the talk.
 
 ## What it is
@@ -59,24 +59,29 @@ baseline using the same bug checks, to see what the AI itself adds.
 ([results](../evaluation/results.md))
 
 **Results?**
-- **Recall** (planted bugs found per run): **63%** for the AI against **40%** for random
+- **Recall** (planted bugs found per run): **66%** for the AI against **40%** for random
   clicking.
-- **Precision** (reports that were real bugs): **100%** (64 of 64).
-- Runs take about 3.5 minutes; all stayed within the 5-minute limit.
+- **Precision** (reports that were real bugs): **100%** (134 of 134), and nothing at all on the bug-free copy of the shop.
+- Runs take about 3 minutes; all stayed within the 5-minute limit.
 
 **Your target was 70% recall. Did you reach it?**
-Not yet: 63%, up from 48% before the last improvement phase. Precision (target 70%) is met.
-The remaining misses need longer flows, such as adding an item to the cart before testing
-the cart. That was the last fix, and its measurement is in progress.
+Almost: 66% (68% over the runs that completed), up from 48% before the last improvement
+phase. Precision (target 70%) is met. The last fix, teaching it to add an item to the cart
+before testing the cart, took that bug from 0% to 90%. Most remaining misses are sign-up
+edge cases and one button the AI never clicks.
 
 **Isn't it biased, since you built both the shop and the agent?**
 That risk is real, so five of the bugs were kept out of view while building the agent
-("holdout"). On those it found 56%, the more honest number. A first run on a real site it was
+("holdout"). On those it found 76%, so the result is not only tuning. A first run on a real site it was
 never tuned for (the developer's own production-planning app) exposed a false alarm in the
-readability check, which was fixed; a measured test on that site follows.
+readability check, which was fixed. The measured test there gave 8 reports, of which 1 was a
+real bug (a cut-off label); the false ones showed three faults in Bug Hunter, all fixed the
+same day. So: very precise on the shop, much less on a new site, and the next work is more
+real sites.
 
-**Why only 5 completed runs out of 10 in the last evaluation?**
-The free Gemini tier ran out of requests that day; the failed runs are reported, not hidden.
+**Did all runs complete?**
+9 of 10. One stopped after 11 steps because Google's free Gemini service was overloaded
+("high demand"). It is counted with what it found, not hidden or re-run.
 
 ## Safety, privacy and ethics
 
@@ -120,7 +125,8 @@ works with the keyboard alone.
 
 ## Limits and next steps
 
-- Tested on one built shop and one real site; more real sites would make the numbers stronger.
+- Tested on one built shop and one real site (precision 100% and 13%); more real sites are the
+  next step.
 - Recall is below the 70% target; longer multi-step flows are the main gap.
 - The usability test with three new users is prepared but not yet done.
 - Next steps would be: scanning on every pull request, a video of each bug, more sites.

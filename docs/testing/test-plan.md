@@ -103,11 +103,11 @@ Status: ✅ met and tested · 🟡 partly met · ❌ not met · ⏳ not measured
 | 12 | New detector or provider without changing the loop | Tests plug in their own detector and LLM provider through the interfaces | `agent/tests/test_loop.py`, `test_detectors.py`, `llm/fake.py` | ✅ |
 | 13 | ≥ 70% coverage, gate in CI | Coverage gate in every test job | CI | ✅ (§5) |
 | 14 | JSON logs with `run_id` | Worker log lines parsed and checked for JSON and the run id | `worker/tests/test_logs.py`, `test_runner.py` | ✅ |
-| 15 | 3 of 3 new users start a run in ≤ 3 min | Manual protocol with three people | `docs/testing/dashboard-e2e.md` | ⏳ |
+| 15 | 3 of 3 new users start a run in ≤ 3 min | Manual protocol with three people | `docs/testing/dashboard-e2e.md` | ⏳ protocol ready, not carried out |
 | 16 | axe-core no serious violations; keyboard; labels | axe-core on 16 page states (gate fails on serious or critical); keyboard-only journey; focus visible | `frontend/e2e/a11y.spec.ts`, `keyboard.spec.ts` | ✅ (0 findings) |
 | 17 | One command on macOS and Linux; WSL2 documented | `docker compose up` in CI (Linux) and on the development Mac; WSL2 steps in the README (documented, not tested on Windows) | Compose job; `README.md` | ✅ |
 | 18 | Same configuration with Gemini and Ollama | Provider chain and both clients tested with mock servers; real runs with both (evaluations use Gemini, local E2E uses Ollama) | `agent/tests/test_providers.py`, `test_llm.py` | ✅ |
-| 19 | Recall ≥ 70%, precision ≥ 70% | `bughunter evaluate`: 10 AI runs, 10 random, 2 clean-shop runs | `docs/evaluation/results.md` | 🟡 precision 100%; recall 63% (5 completed runs), to be repeated |
+| 19 | Recall ≥ 70%, precision ≥ 70% | `bughunter evaluate`: 10 AI runs, 10 random, 2 clean-shop runs | `docs/evaluation/results.md` | 🟡 precision 100%; recall 66% (9 of 10 runs completed; holdout 76%), 4 pp short |
 | 20 | Privacy notice, local mode, screenshot deletion | Notice and deletion in component and E2E tests; Ollama runs | `frontend` tests, `frontend/e2e/runs.spec.ts` | ✅ |
 
 The functional requirements (FR-1 to FR-39) and user stories are traced to their tests in
@@ -128,7 +128,7 @@ and every result so far are in [`docs/evaluation/results.md`](../evaluation/resu
 | Risk | Effect | Mitigation |
 |---|---|---|
 | The free Gemini tier limits requests per day (R-1) | An evaluation can stop part-way, as on 2026-12-07 | One evaluation per day, no check run the same day; failed runs are reported, not hidden |
-| One person built the shop and the agent (R-13) | Recall may be too optimistic | Holdout bugs; an external practice site (not done yet) |
+| One person built the shop and the agent (R-13) | Recall may be too optimistic | Holdout bugs; a first external site, LinePlan (precision 1 of 8 reports, 3 faults fixed; `results.md`) |
 | Browser timing (R-7) | Flaky tests | Playwright auto-waiting; flaky tests are fixed at the cause |
 | An old process answers on a test port | Results measure the wrong code | Port check before every evaluation (§4) |
 | Hosted LLM output varies | Evaluation results vary between runs | 10 runs per configuration; standard deviation reported (NFR-7) |
@@ -136,4 +136,4 @@ and every result so far are in [`docs/evaluation/results.md`](../evaluation/resu
 ## 9. Open items
 
 1. NFR-15: the three-person usability test (protocol in `dashboard-e2e.md`).
-2. NFR-19: repeat the full evaluation with a working quota; test on an external practice site.
+2. NFR-19: recall 66% against 70%: sign-up edge cases (VAL-1, VAL-4) and the wishlist button (CON-2) are the main misses. More external sites would test precision outside the demo shop.
