@@ -28,6 +28,7 @@ ENV_KEYS = (
     "GEMINI_MODEL",
     "OLLAMA_BASE_URL",
     "OLLAMA_MODEL",
+    "OLLAMA_NUM_CTX",
 )
 
 

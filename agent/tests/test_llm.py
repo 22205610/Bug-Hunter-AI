@@ -172,7 +172,7 @@ async def test_ollama_request_and_response() -> None:
     assert body["model"] == "gemma3:4b"
     assert body["stream"] is False
     assert body["format"] == {"type": "object"}
-    assert body["options"] == {"temperature": 0.2}
+    assert body["options"] == {"temperature": 0.2, "num_ctx": 8192}
     assert [m["role"] for m in body["messages"]] == ["system", "user", "assistant", "user"]
     assert base64.b64decode(body["messages"][1]["images"][0]) == JPEG
     assert "images" not in body["messages"][2]
@@ -359,7 +359,7 @@ async def test_an_output_limit_goes_to_ollama_but_not_to_gemini() -> None:
 
     limited = dataclasses.replace(REQUEST, max_output_tokens=512)
     await OllamaProvider("http://o.test", "m", client=client(handler)).complete(limited)
-    assert bodies[0]["options"] == {"temperature": 0.2, "num_predict": 512}
+    assert bodies[0]["options"] == {"temperature": 0.2, "num_ctx": 8192, "num_predict": 512}
     gemini = GeminiProvider("k", client=client(handler)).build_body(limited)
     assert gemini["generationConfig"] == {
         "temperature": 0.2,

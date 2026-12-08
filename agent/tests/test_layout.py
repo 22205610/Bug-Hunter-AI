@@ -42,6 +42,26 @@ def kinds(found: list[LayoutIssue]) -> list[str]:
             ["overlap"],
         ),
         ("<p>Normal <a href='#'>link inside</a> text</p><p>Next paragraph</p>", []),
+        # hidden overflow is not on screen, so it overlaps nothing (LinePlan, 2026-12-08):
+        # a truncated label next to a number, and the scrolled-away columns of a table
+        (
+            "<div style='display:flex'><p style='width:60px;overflow:hidden;"
+            "text-overflow:ellipsis;white-space:nowrap'><span>Weighted moving average</span>"
+            "</p><p style='width:60px'>5.3</p></div>",
+            [],
+        ),
+        (
+            "<div style='width:120px;overflow-x:auto'><table><tr><td>Production</td>"
+            "<td>3,600</td><td>$359,580.00</td></tr></table></div>"
+            "<p style='position:absolute;top:0;left:150px'>2,700</p>",
+            [],
+        ),
+        (
+            "<div style='width:120px;overflow:hidden'><p style='white-space:nowrap;margin:0'>"
+            "Visible label over another</p></div>"
+            "<p style='position:absolute;top:0;left:10px;margin:0'>Drawn on top</p>",
+            ["overlap"],  # the visible part still overlaps
+        ),
         ("<p style='width:80px'>Text that wraps over several lines on purpose</p>", []),
         # text cut off
         (

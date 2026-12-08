@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from bughunter_agent.llm.base import LLMRequest
 from bughunter_agent.llm.chain import ProviderChain
 from bughunter_agent.llm.fake import ScriptedProvider
 from bughunter_agent.llm.gemini import GeminiProvider
@@ -25,6 +26,7 @@ def test_defaults_match_env_example() -> None:
     assert settings.fallbacks == ("ollama",)
     assert settings.ollama_base_url == "http://localhost:11434"
     assert settings.ollama_model == "gemma3:4b"
+    assert settings.ollama_num_ctx == 8192
     assert settings.gemini_api_key == ""
 
 
@@ -37,6 +39,7 @@ def test_values_from_the_environment() -> None:
             "GEMINI_MODEL": "gemini-x",
             "OLLAMA_BASE_URL": "http://gpu-box:11434",
             "OLLAMA_MODEL": "",  # empty means default
+            "OLLAMA_NUM_CTX": "16384",
         }
     )
     assert settings.provider == "ollama"
@@ -46,6 +49,7 @@ def test_values_from_the_environment() -> None:
     assert settings.gemini_model == "gemini-x"
     assert settings.ollama_base_url == "http://gpu-box:11434"
     assert settings.ollama_model == "gemma3:4b"
+    assert settings.ollama_num_ctx == 16384
     assert "key" not in repr(settings)  # the API key never shows in logs
 
 
@@ -162,6 +166,20 @@ def test_gemini_rpm_setting(value: str, expected: float) -> None:
 def test_bad_gemini_rpm_is_a_config_error(value: str, message: str) -> None:
     with pytest.raises(ConfigError, match=message):
         LLMSettings.from_env({"GEMINI_RPM": value})
+
+
+@pytest.mark.parametrize(("value", "message"), [("big", "whole number"), ("1024", "at least 2048")])
+def test_bad_ollama_context_is_a_config_error(value: str, message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        LLMSettings.from_env({"OLLAMA_NUM_CTX": value})
+
+
+def test_the_chain_passes_the_ollama_context_size() -> None:
+    chain, _ = build_chain(LLMSettings(provider="ollama", fallbacks=(), ollama_num_ctx=12288))
+    provider = chain.providers[0]
+    assert isinstance(provider, OllamaProvider)
+    body = provider.build_body(LLMRequest(system="s", messages=()))
+    assert body["options"]["num_ctx"] == 12288
 
 
 def test_the_chain_limits_gemini_unless_told_not_to() -> None:

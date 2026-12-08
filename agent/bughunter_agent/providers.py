@@ -1,8 +1,8 @@
 """Build the LLM provider chain from settings (environment, ``.env``, CLI flags) - ADR 0007.
 
 The same names as ``.env.example``: LLM_PROVIDER, LLM_FALLBACK_PROVIDERS, GEMINI_API_KEY,
-GEMINI_MODEL, OLLAMA_BASE_URL, OLLAMA_MODEL. A Gemini entry without a key is skipped with a
-note, so a fresh checkout still runs on a local Ollama."""
+GEMINI_MODEL, GEMINI_RPM, OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_NUM_CTX. A Gemini entry
+without a key is skipped with a note, so a fresh checkout still runs on a local Ollama."""
 
 import os
 from collections.abc import Mapping
@@ -32,6 +32,17 @@ def requests_per_minute(value: str) -> float:
     return number
 
 
+def context_tokens(value: str) -> int:
+    """``OLLAMA_NUM_CTX``: the context window Ollama allocates, in tokens (at least 2048)."""
+    try:
+        number = int(value)
+    except ValueError:
+        raise ConfigError(f"OLLAMA_NUM_CTX must be a whole number, not {value!r}") from None
+    if number < 2048:
+        raise ConfigError("OLLAMA_NUM_CTX must be at least 2048")
+    return number
+
+
 @dataclass(frozen=True)
 class LLMSettings:
     provider: str = "gemini"
@@ -41,6 +52,7 @@ class LLMSettings:
     gemini_rpm: float = gemini.DEFAULT_REQUESTS_PER_MINUTE  # 0: no client-side limit
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = ollama.DEFAULT_MODEL
+    ollama_num_ctx: int = ollama.DEFAULT_CONTEXT_TOKENS
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "LLMSettings":
@@ -57,6 +69,7 @@ class LLMSettings:
             gemini_rpm=requests_per_minute(get("GEMINI_RPM", str(base.gemini_rpm))),
             ollama_base_url=get("OLLAMA_BASE_URL", base.ollama_base_url),
             ollama_model=get("OLLAMA_MODEL", base.ollama_model),
+            ollama_num_ctx=context_tokens(get("OLLAMA_NUM_CTX", str(base.ollama_num_ctx))),
         )
 
     def with_overrides(
@@ -121,7 +134,11 @@ def build_chain(
             url = local_ollama_url(settings.ollama_base_url, inside_container=inside_container)
             if url != settings.ollama_base_url:
                 notes.append(f"ollama: using {url} (outside Docker)")
-            providers.append(ollama.OllamaProvider(url, settings.ollama_model))
+            providers.append(
+                ollama.OllamaProvider(
+                    url, settings.ollama_model, context_tokens=settings.ollama_num_ctx
+                )
+            )
     if not providers:
         raise ConfigError("no usable LLM provider: " + "; ".join(notes))
     return ProviderChain(providers), notes

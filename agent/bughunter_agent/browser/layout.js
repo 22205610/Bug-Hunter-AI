@@ -44,7 +44,41 @@
     }
   }
 
-  // Elements that directly own visible text, with the boxes of their text lines.
+  // The part of the page an element can show: its box cut by every ancestor that hides or
+  // scrolls its overflow. Text outside it (a truncated label, the hidden columns of a scrolled
+  // table) is not on screen, so it cannot overlap anything.
+  const clips = new Map();
+  const clipOf = (el) => {
+    if (clips.has(el)) return clips.get(el);
+    let area = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+    const parent = el.parentElement;
+    if (parent) {
+      area = { ...clipOf(parent) };
+      const style = getComputedStyle(parent);
+      if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+        const box = parent.getBoundingClientRect();
+        if (style.overflowX !== "visible") {
+          area.left = Math.max(area.left, box.left);
+          area.right = Math.min(area.right, box.right);
+        }
+        if (style.overflowY !== "visible") {
+          area.top = Math.max(area.top, box.top);
+          area.bottom = Math.min(area.bottom, box.bottom);
+        }
+      }
+    }
+    clips.set(el, area);
+    return area;
+  };
+  const shown = (rect, area) => {
+    const left = Math.max(rect.left, area.left);
+    const top = Math.max(rect.top, area.top);
+    const right = Math.min(rect.right, area.right);
+    const bottom = Math.min(rect.bottom, area.bottom);
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
+
+  // Elements that directly own visible text, with the on-screen boxes of their text lines.
   const owners = new Map();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -53,7 +87,10 @@
     if (!visible(el)) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
-    const rects = [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 2);
+    const area = clipOf(el);
+    const rects = [...range.getClientRects()]
+      .map((r) => shown(r, area))
+      .filter((r) => r.width > 2 && r.height > 2);
     if (!rects.length) continue;
     if (!owners.has(el)) owners.set(el, []);
     owners.get(el).push(...rects);

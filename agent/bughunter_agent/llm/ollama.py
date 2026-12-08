@@ -15,6 +15,9 @@ from bughunter_agent.llm.base import (
 from bughunter_agent.llm.http import post_json
 
 DEFAULT_MODEL = "gemma3:4b"
+# Ollama's own default context (4096 tokens on a small machine) is too short for a page with
+# many elements: on a real site the step prompt reached 4,448 tokens and Ollama refused it.
+DEFAULT_CONTEXT_TOKENS = 8192
 
 
 class OllamaProvider:
@@ -25,6 +28,7 @@ class OllamaProvider:
         *,
         timeout_s: float = 90.0,  # the first call loads the model into memory
         keep_alive: str = "15m",
+        context_tokens: int = DEFAULT_CONTEXT_TOKENS,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         self.name = f"ollama:{model}"
@@ -32,6 +36,7 @@ class OllamaProvider:
         self._url = base_url.rstrip("/") + "/api/chat"
         self._timeout = timeout_s
         self._keep_alive = keep_alive
+        self._context_tokens = context_tokens
         self._client = client or httpx.AsyncClient()
         self._owns_client = client is None
 
@@ -47,7 +52,7 @@ class OllamaProvider:
             "messages": messages,
             "stream": False,
             "keep_alive": self._keep_alive,
-            "options": {"temperature": request.temperature},
+            "options": {"temperature": request.temperature, "num_ctx": self._context_tokens},
         }
         if request.max_output_tokens is not None:
             body["options"]["num_predict"] = request.max_output_tokens

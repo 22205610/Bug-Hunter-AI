@@ -73,7 +73,9 @@ brew install ollama && brew services start ollama   # or the installer from olla
 ollama pull gemma3:4b                               # ~3.3 GB, vision-capable
 ```
 
-Containers reach it at `http://host.docker.internal:11434`. See
+Containers reach it at `http://host.docker.internal:11434`. The agent asks Ollama for a
+context of 8,192 tokens (`OLLAMA_NUM_CTX`); Ollama's own default of 4,096 is too small for a
+page with many elements. See
 [ADR 0002](docs/adr/0002-ollama-local-llm-fallback.md).
 
 On a machine with 8 GB of RAM, turn off llama.cpp's prompt cache before long runs:
@@ -97,7 +99,7 @@ After `make install` (see below), the agent runs without the rest of the system:
 ```
 
 LLM settings come from the environment and `.env` (`LLM_PROVIDER`, `LLM_FALLBACK_PROVIDERS`,
-`GEMINI_API_KEY`, `GEMINI_MODEL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`); `--provider` and
+`GEMINI_API_KEY`, `GEMINI_MODEL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_NUM_CTX`); `--provider` and
 `--fallback` override them. Gemini without a key is skipped, so a fresh checkout uses Ollama.
 
 Each run writes `report.html` (self-contained), `report.md`, `report.json` and one screenshot
@@ -125,8 +127,8 @@ DEMO_BUGS=none .venv/bin/uvicorn bughunter_demo.main:create_app --factory --port
 ```
 
 **Latest results:** [docs/evaluation/results.md](docs/evaluation/results.md). On the demo shop, the
-agent found 63% of planted bugs per completed run (56% of the holdout bugs) against 40% for
-random clicking, and every bug it reported was real, in about 3.5 minutes per run with Gemini.
+agent found 66% of planted bugs per run (76% of the holdout bugs) against 40% for
+random clicking, and every bug it reported was real, in about 3 minutes per run with Gemini.
 
 It reports recall (overall, per category, for the holdout bugs alone), precision, false
 positives per run, false alarms on the clean shop, mean time, the share of runs within five
@@ -214,7 +216,7 @@ may use submitted data (screenshots and page content) to improve their models.
 - [x] Phase 5: Backend API and worker
 - [x] Phase 6: Frontend dashboard
 - [x] Phase 7: QA of our own system ([test plan](docs/testing/test-plan.md), [security review](docs/security/review.md))
-- [ ] Phase 8: AI evaluation: recall 48% → 63%, precision 100%; final run and external-site test to do ([results](docs/evaluation/results.md))
+- [x] Phase 8: AI evaluation: recall 48% → 66% (target 70% not reached), precision 100%; external site tested, 3 faults found and fixed ([results](docs/evaluation/results.md))
 - [ ] Phase 9: Stretch goals (optional; not planned)
 - [ ] Phase 10: Documentation and delivery: guides, demo script and Q&A brief done; backup video to record
 
