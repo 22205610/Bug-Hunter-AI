@@ -9,7 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "arq>=0.26",
     # <6: ARQ requires redis<6.
-    "redis>=5.2,<6",
+    "redis>=5.2,<9",
     "pydantic-settings>=2.6",
     # Must match the Playwright Docker base image tag in worker/Dockerfile.
     "playwright==1.65.3",
